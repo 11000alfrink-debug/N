@@ -115,7 +115,8 @@ st.session_state.chat.append({"rol": "assistant", "tekst": antw})
 import os, json, urllib.request, urllib.parse, re, html, ssl
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-import st.session_state.chat.append({"rol": "assistant", "tekst": antw})
+    st.session_state.chat.append({"rol": "assistant", "tekst": antw})
+
 as st
 
 ssl._create_default_https_context = ssl._create_unverified_context
