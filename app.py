@@ -4,9 +4,12 @@ import ssl
 ssl._create_default_https_context = ssl._create_unverified_context
 
 import datetime
+import hashlib
+import hmac
 import html
 import json
 import os
+import random
 import re
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -18,7 +21,7 @@ import streamlit as st
 # ----------------------------------------------------------------------------
 # Pagina-instellingen
 # ----------------------------------------------------------------------------
-st.set_page_config(page_title="NEXUS AI", page_icon="⚡", layout="wide")
+st.set_page_config(page_title="NEXUS AI", page_icon="⚡", layout="wide", initial_sidebar_state="expanded")
 
 KENNISBANK_PAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kennisbank.json")
 HEADERS = {
@@ -233,6 +236,133 @@ hr { border-color: var(--rand); }
 
 st.markdown(CSS, unsafe_allow_html=True)
 
+NIEUWE_CSS = """
+<style>
+@property --hoek { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@property --n { syntax: '<integer>'; initial-value: 0; inherits: false; }
+.block-container { position: relative; z-index: 1; }
+
+/* Levende achtergrond */
+.bg-lagen { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.orb { position: absolute; border-radius: 50%; filter: blur(80px); will-change: transform; }
+.o1 { width: 520px; height: 520px; left: -140px; top: -100px; background: #38bdf8; opacity: .26; animation: zweef1 22s ease-in-out infinite alternate; }
+.o2 { width: 620px; height: 620px; right: -180px; top: 18%; background: #818cf8; opacity: .30; animation: zweef2 28s ease-in-out infinite alternate; }
+.o3 { width: 480px; height: 480px; left: 32%; bottom: -220px; background: #22d3ee; opacity: .16; animation: zweef3 25s ease-in-out infinite alternate; }
+@keyframes zweef1 { to { transform: translate(220px, 160px) scale(1.25); } }
+@keyframes zweef2 { to { transform: translate(-260px, 120px) scale(0.85); } }
+@keyframes zweef3 { to { transform: translate(-200px, -140px) scale(1.3); } }
+.aurora {
+  position: absolute; left: 50%; top: -45%; width: 150vmax; height: 150vmax; margin-left: -75vmax;
+  background: conic-gradient(from 0deg, transparent 0%, rgba(56,189,248,.10) 12%, transparent 30%, rgba(129,140,248,.13) 55%, transparent 75%);
+  animation: draai-bg 70s linear infinite;
+}
+@keyframes draai-bg { to { transform: rotate(360deg); } }
+.ster { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; animation: fonkel 5s ease-in-out infinite alternate; }
+.s2 { animation-delay: 2.5s; animation-duration: 7s; }
+@keyframes fonkel { from { opacity: .25; } to { opacity: 1; } }
+
+/* Navigatie */
+.nav-merk { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 1.55rem; padding-top: .25rem;
+  background: linear-gradient(90deg, #38bdf8, #818cf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.bliksem { display: inline-block; -webkit-text-fill-color: initial; animation: knip 2.6s ease-in-out infinite; }
+@keyframes knip { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 #38bdf8); } 50% { transform: scale(1.18); filter: drop-shadow(0 0 10px #38bdf8); } }
+.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"],
+.stFormSubmitButton > button {
+  background: linear-gradient(135deg, #38bdf8, #818cf8); color: #07101f; border: none; font-weight: 700;
+  background-size: 160% 160%; animation: verloop 6s ease infinite;
+}
+@keyframes verloop { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.stButton > button[kind="primary"]:hover, .stButton > button[data-testid="stBaseButton-primary"]:hover,
+.stFormSubmitButton > button:hover { color: #020617; box-shadow: 0 12px 34px rgba(129,140,248,.45); }
+div[data-testid="stForm"] { background: var(--glas); border: 1px solid var(--rand); border-radius: 22px; backdrop-filter: blur(18px); }
+button[data-baseweb="tab"] { color: var(--dim); }
+button[data-baseweb="tab"][aria-selected="true"] { color: #fff; }
+
+/* Hero: draaiende gloeirand, glanzende titel, wisselende tekst */
+.hero-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--hoek), #38bdf8, transparent 25%, #818cf8 50%, transparent 75%, #38bdf8);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: draai-rand 6s linear infinite;
+}
+@keyframes draai-rand { to { --hoek: 360deg; } }
+.hero-titel { background-image: linear-gradient(90deg, #38bdf8, #818cf8, #22d3ee, #38bdf8); background-size: 220% 100%; animation: glans 7s linear infinite; }
+@keyframes glans { to { background-position: 220% 0; } }
+.wissel { position: relative; height: 2rem; margin-top: .8rem; overflow: hidden; font-size: 1.3rem; font-weight: 600; }
+.wissel span { position: absolute; left: 0; opacity: 0; animation: wissel 12s infinite; white-space: nowrap; }
+.wissel span:nth-child(2) { animation-delay: 3s; } .wissel span:nth-child(3) { animation-delay: 6s; } .wissel span:nth-child(4) { animation-delay: 9s; }
+.wissel b { color: #38bdf8; }
+@keyframes wissel { 0% { opacity: 0; transform: translateY(100%); } 4%, 22% { opacity: 1; transform: translateY(0); } 27%, 100% { opacity: 0; transform: translateY(-100%); } }
+
+/* Tellers */
+.stats { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1.2rem 0; }
+.stat { flex: 1 1 170px; padding: 1.1rem 1.3rem; border-radius: 20px; background: var(--glas); border: 1px solid var(--rand); backdrop-filter: blur(16px); animation: opkomst .8s cubic-bezier(.2,.8,.2,1) backwards; }
+.getal { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 2.7rem; line-height: 1; color: #fff; }
+.getal::before { counter-reset: n var(--n); content: counter(n); animation-duration: 2.4s; animation-delay: .4s; animation-timing-function: ease-out; animation-fill-mode: both; }
+.t5 { --n: 5; } .t4 { --n: 4; } .t3 { --n: 3; }
+.t5::before { animation-name: tel5; } .t4::before { animation-name: tel4; } .t3::before { animation-name: tel3; }
+@keyframes tel5 { from { --n: 0; } to { --n: 5; } } @keyframes tel4 { from { --n: 0; } to { --n: 4; } } @keyframes tel3 { from { --n: 0; } to { --n: 3; } }
+.stat small { display: block; margin-top: .4rem; color: var(--dim); font-size: .9rem; }
+
+/* Lopende bronnenband */
+.band { overflow: hidden; margin: 1.4rem 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.spoor { display: flex; gap: .9rem; width: max-content; animation: loop 30s linear infinite; }
+.band:hover .spoor { animation-play-state: paused; }
+.band .chip { margin: 0; font-size: .95rem; padding: .5rem 1.2rem; }
+@keyframes loop { to { transform: translateX(-50%); } }
+
+/* Kaarten */
+.raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 1rem 0 1.6rem; }
+.kaart { position: relative; overflow: hidden; padding: 1.4rem; border-radius: 22px; background: var(--glas); border: 1px solid var(--rand);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .3s, box-shadow .3s;
+  animation: opkomst .7s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i) * 90ms + 150ms); }
+.kaart::before { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%); transition: transform .8s ease;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.14) 50%, transparent 70%); }
+.kaart:hover { transform: translateY(-8px) scale(1.02); border-color: rgba(56,189,248,.6); box-shadow: 0 24px 60px rgba(56,189,248,.22), 0 0 0 1px rgba(129,140,248,.4); }
+.kaart:hover::before { transform: translateX(120%); }
+.icoon { display: inline-block; font-size: 2rem; transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.kaart:hover .icoon { transform: rotate(-10deg) scale(1.25); }
+.kaart h3 { margin: .6rem 0 .35rem; font-size: 1.1rem; }
+.kaart p { margin: 0; color: #b6c2d4; font-size: .95rem; line-height: 1.6; }
+@keyframes opkomst { from { opacity: 0; transform: translateY(28px) scale(.97); } }
+
+/* Stappen */
+.stappen { display: grid; gap: 1.2rem; margin: 1.2rem 0 1.8rem 1rem; padding-left: 2.4rem; border-left: 2px solid var(--rand); }
+.stap { position: relative; animation: opkomst .7s ease backwards; animation-delay: calc(var(--i) * 140ms + 200ms); }
+.stap::before { content: attr(data-nr); position: absolute; left: -3.45rem; top: 0; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(135deg, #38bdf8, #818cf8); color: #07101f; font-weight: 700; animation: puls 2.6s infinite; animation-delay: calc(var(--i) * 450ms); }
+@keyframes puls { 0% { box-shadow: 0 0 0 0 rgba(56,189,248,.55); } 70%, 100% { box-shadow: 0 0 0 14px rgba(56,189,248,0); } }
+.stap h4 { margin: 0 0 .2rem; font-size: 1.05rem; } .stap p { margin: 0; color: #b6c2d4; line-height: 1.6; }
+.sectiekop { margin: 2rem 0 .2rem; font-size: 1.7rem; animation: opkomst .7s ease backwards; }
+.sectietekst { color: #b6c2d4; max-width: 46rem; line-height: 1.7; margin: 0 0 .6rem; }
+div[data-testid="stChatMessage"] { animation: opkomst .45s ease backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+"""
+st.markdown(NIEUWE_CSS, unsafe_allow_html=True)
+
+_rng = random.Random(7)
+
+
+def _sterren(n):
+    return ", ".join(
+        f"{_rng.randint(0, 100)}vw {_rng.randint(0, 100)}vh 0 rgba(255,255,255,{_rng.choice([0.4, 0.6, 0.9])})"
+        for _ in range(n)
+    )
+
+
+st.markdown(
+    f"<style>.s1{{box-shadow:{_sterren(70)}}} .s2{{box-shadow:{_sterren(45)}}}</style>"
+    '<div class="bg-lagen"><div class="aurora"></div><span class="orb o1"></span><span class="orb o2"></span>'
+    '<span class="orb o3"></span><span class="ster s1"></span><span class="ster s2"></span></div>',
+    unsafe_allow_html=True,
+)
+
 
 # ----------------------------------------------------------------------------
 # Hulpfuncties
@@ -430,9 +560,17 @@ def verzamel_bronnen(vraag):
 # ----------------------------------------------------------------------------
 # Kennisbank (kennisbank.json)
 # ----------------------------------------------------------------------------
+def kennisbank_pad():
+    """Gasten delen kennisbank.json; ingelogde gebruikers hebben een eigen bestand."""
+    naam = st.session_state.get("gebruiker")
+    if not naam:
+        return KENNISBANK_PAD
+    return os.path.join(os.path.dirname(KENNISBANK_PAD), f"kennisbank_{naam}.json")
+
+
 def laad_kennisbank():
     try:
-        with open(KENNISBANK_PAD, "r", encoding="utf-8") as f:
+        with open(kennisbank_pad(), "r", encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, list) else []
     except Exception:
@@ -441,7 +579,7 @@ def laad_kennisbank():
 
 def bewaar_kennisbank(lijst):
     try:
-        with open(KENNISBANK_PAD, "w", encoding="utf-8") as f:
+        with open(kennisbank_pad(), "w", encoding="utf-8") as f:
             json.dump(lijst, f, ensure_ascii=False, indent=2)
         return True
     except Exception:
@@ -556,6 +694,264 @@ def bronnen_markdown(bronnen):
 # ----------------------------------------------------------------------------
 # Sessiestatus
 # ----------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# Accounts (lokaal bestand, wachtwoorden als PBKDF2-hash met uniek zout)
+# ----------------------------------------------------------------------------
+GEBRUIKERS_PAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gebruikers.json")
+
+
+def laad_gebruikers():
+    try:
+        with open(GEBRUIKERS_PAD, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _hash(wachtwoord, zout_hex):
+    return hashlib.pbkdf2_hmac("sha256", wachtwoord.encode("utf-8"), bytes.fromhex(zout_hex), 200_000).hex()
+
+
+def maak_account(naam, wachtwoord):
+    naam = naam.strip().lower()
+    if not re.fullmatch(r"[a-z0-9_.-]{3,24}", naam):
+        return False, "Kies een gebruikersnaam van 3 tot 24 tekens (letters, cijfers, _ . -)."
+    if len(wachtwoord) < 6:
+        return False, "Je wachtwoord moet minstens 6 tekens hebben."
+    gebruikers = laad_gebruikers()
+    if naam in gebruikers:
+        return False, "Deze gebruikersnaam is al in gebruik."
+    zout = os.urandom(16).hex()
+    gebruikers[naam] = {"zout": zout, "hash": _hash(wachtwoord, zout), "aangemaakt": datetime.date.today().isoformat()}
+    try:
+        with open(GEBRUIKERS_PAD, "w", encoding="utf-8") as f:
+            json.dump(gebruikers, f, indent=2)
+    except Exception:
+        return False, "Het account kon niet worden opgeslagen."
+    return True, naam
+
+
+def controleer_login(naam, wachtwoord):
+    gegevens = laad_gebruikers().get(naam.strip().lower())
+    if not gegevens:
+        return False
+    return hmac.compare_digest(_hash(wachtwoord, gegevens["zout"]), gegevens["hash"])
+
+
+def log_in(naam):
+    st.session_state.gebruiker = naam
+    st.session_state.berichten = []
+    st.session_state.pagina = "chat"
+
+
+# ----------------------------------------------------------------------------
+# Navigatie
+# ----------------------------------------------------------------------------
+if "pagina" not in st.session_state:
+    st.session_state.pagina = "home"
+if "gebruiker" not in st.session_state:
+    st.session_state.gebruiker = None
+
+
+def ga_naar(pagina):
+    st.session_state.pagina = pagina
+
+
+def uitloggen():
+    st.session_state.gebruiker = None
+    st.session_state.berichten = []
+    st.session_state.pagina = "home"
+
+
+huidig = st.session_state.pagina
+nav = st.columns([3, 1, 1, 1, 1.7])
+with nav[0]:
+    st.markdown('<div class="nav-merk"><span class="bliksem">⚡</span> NEXUS AI</div>', unsafe_allow_html=True)
+for kol, (sleutel, label) in zip(nav[1:4], [("home", "Home"), ("over", "Over ons"), ("chat", "Chat")]):
+    with kol:
+        st.button(label, key=f"nav_{sleutel}", on_click=ga_naar, args=(sleutel,),
+                  type="primary" if huidig == sleutel else "secondary")
+with nav[4]:
+    if st.session_state.gebruiker:
+        st.button(f"👤 {st.session_state.gebruiker} · Uitloggen", key="nav_uit", on_click=uitloggen)
+    else:
+        st.button("🔐 Inloggen", key="nav_in", on_click=ga_naar, args=("login",),
+                  type="primary" if huidig == "login" else "secondary")
+
+
+# ----------------------------------------------------------------------------
+# Pagina's: Home, Over ons, Inloggen
+# ----------------------------------------------------------------------------
+def kaarten(items):
+    return '<div class="raster">' + "".join(
+        f'<div class="kaart" style="--i:{i}"><span class="icoon">{ic}</span><h3>{t}</h3><p>{p}</p></div>'
+        for i, (ic, t, p) in enumerate(items)
+    ) + "</div>"
+
+
+def stappen(items):
+    return '<div class="stappen">' + "".join(
+        f'<div class="stap" style="--i:{i}" data-nr="{i + 1}"><h4>{t}</h4><p>{p}</p></div>'
+        for i, (t, p) in enumerate(items)
+    ) + "</div>"
+
+
+def kop(titel, tekst=""):
+    return f'<h2 class="sectiekop">{titel}</h2>' + (f'<p class="sectietekst">{tekst}</p>' if tekst else "")
+
+
+STAPPEN = [
+    ("Je stelt een vraag", "Typ in gewoon Nederlands, of kies een snelstart-knop."),
+    ("Vijf bronnen tegelijk", "Google Nieuws, DuckDuckGo, twee keer Wikipedia en OpenAlex worden parallel doorzocht, plus je eigen kennisbank."),
+    ("De AI schrijft je antwoord", "Het taalmodel gebruikt de gevonden informatie en schrijft helder Nederlands, in de stijl van je gekozen persoonlijkheid."),
+    ("Jij controleert en bewaart", "Open het bronnenblok om alles na te lezen. Wil je een onderwerp houden? Sla het op in je kennisbank."),
+]
+BRONNEN = ["📰 Google Nieuws", "🦆 DuckDuckGo", "📖 Wikipedia NL", "🌍 Wikipedia EN", "🔬 OpenAlex Wetenschap"]
+
+
+def pagina_home():
+    st.markdown(
+        '<div class="hero-card"><div class="hero-inhoud">'
+        '<h1 class="hero-titel">NEXUS AI</h1>'
+        '<div class="wissel"><span>Antwoorden met <b>live nieuws</b></span><span>Hulp bij <b>code en games</b></span>'
+        '<span>Oefen een <b>vreemde taal</b></span><span>Duik in <b>wetenschap</b></span></div>'
+        '<p class="hero-tekst">Een AI-assistent die niet gokt, maar eerst het internet raadpleegt. '
+        'Je krijgt een antwoord in natuurlijk Nederlands, met de bronnen erbij zodat je alles zelf kunt nalezen.</p>'
+        "</div></div>",
+        unsafe_allow_html=True,
+    )
+    c1, c2, c3 = st.columns(3)
+    c1.button("🚀 Start met chatten", key="cta_chat", on_click=ga_naar, args=("chat",), type="primary")
+    if st.session_state.gebruiker:
+        c2.button("ℹ️ Over ons", key="cta_over", on_click=ga_naar, args=("over",))
+    else:
+        c2.button("🔐 Inloggen of account maken", key="cta_login", on_click=ga_naar, args=("login",))
+        c3.button("ℹ️ Over ons", key="cta_over", on_click=ga_naar, args=("over",))
+    st.markdown(
+        '<div class="stats">'
+        '<div class="stat"><div class="getal t5"></div><small>live bronnen per vraag</small></div>'
+        '<div class="stat"><div class="getal t4"></div><small>AI-modellen om uit te kiezen</small></div>'
+        '<div class="stat"><div class="getal t3"></div><small>persoonlijkheden: allesweter, programmeur, taalleraar</small></div>'
+        "</div>"
+        '<div class="band"><div class="spoor">'
+        + "".join(f'<span class="chip">{b}</span>' for b in BRONNEN * 4)
+        + "</div></div>"
+        + kop("Alles wat je nodig hebt in één app")
+        + kaarten([
+            ("🌐", "Live internet", "Elke inhoudelijke vraag wordt direct gecheckt bij nieuws, het web, Wikipedia en wetenschappelijke bronnen."),
+            ("🇳🇱", "Echt Nederlands", "Natuurlijke zinnen zonder letterlijke vertalingen. Vraag je om een andere taal, dan schakelt NEXUS AI mee."),
+            ("🧠", "Eigen kennisbank", "Laat een onderwerp onderzoeken en bewaar het. NEXUS AI gebruikt het automatisch bij je volgende vragen."),
+            ("🎭", "Drie persoonlijkheden", "Slimme Allesweter, Meester-Programmeur of Polyglot Taalleraar: kies wie je wilt spreken."),
+            ("🔎", "Bronnen bij elk antwoord", "Onder elk antwoord vind je een uitklapblok met de geraadpleegde bronnen en links."),
+            ("🛟", "Valt de AI uit? Geen paniek", "Is de AI-server even niet bereikbaar, dan toont NEXUS AI direct de gevonden bronnen."),
+        ])
+        + kop("Zo werkt het")
+        + stappen(STAPPEN),
+        unsafe_allow_html=True,
+    )
+    st.button("✨ Probeer NEXUS AI nu", key="cta_onder", on_click=ga_naar, args=("chat",), type="primary")
+
+
+def pagina_over():
+    st.markdown(
+        '<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">Over NEXUS AI</h1>'
+        '<p class="hero-tekst">Antwoorden die je kunt controleren, in helder Nederlands.</p></div></div>'
+        + kop("Waarom NEXUS AI?",
+              "Een taalmodel op zichzelf kan fouten maken of verouderde kennis hebben. NEXUS AI zoekt daarom eerst "
+              "live informatie op en laat het model daarmee werken. Zo krijg je geen losse gok, maar een antwoord "
+              "dat is gebaseerd op wat er nu te vinden is, met links om het zelf na te lezen.")
+        + kop("Wat we doorzoeken")
+        + kaarten([
+            ("📰", "Google Nieuws", "De actuele Nederlandse nieuwskoppen over je onderwerp, met uitgever en datum."),
+            ("🦆", "DuckDuckGo", "De beste webresultaten met een korte samenvatting per pagina."),
+            ("📖", "Wikipedia NL", "Betrouwbare achtergrondkennis in het Nederlands, uit de inleiding van het beste artikel."),
+            ("🌍", "Wikipedia EN", "Internationale kennis uit de Engelse Wikipedia voor onderwerpen met meer diepgang."),
+            ("🔬", "OpenAlex", "Wetenschappelijke artikelen met auteurs en jaartal, voor als je het echt wilt uitzoeken."),
+            ("🧠", "Jouw kennisbank", "Onderwerpen die jij zelf hebt laten onderzoeken en bewaard."),
+        ])
+        + kop("Van vraag naar antwoord")
+        + stappen(STAPPEN)
+        + kop("Privacy en veiligheid", "Eerlijk over wat er gebeurt met je gegevens:")
+        + kaarten([
+            ("📤", "Wat wordt verstuurd", "De kernwoorden van je vraag gaan naar de zoekbronnen. Je vraag en korte chatgeschiedenis gaan naar de AI-server van Pollinations. Vul dus geen wachtwoorden of gevoelige gegevens in."),
+            ("🔐", "Je account", "Wachtwoorden worden nooit leesbaar bewaard, maar als PBKDF2-SHA256-hash met een uniek zout per gebruiker."),
+            ("💬", "Je gesprekken", "Je chatgeschiedenis blijft in je browsersessie. Vernieuw je de pagina of wis je de chat, dan is hij weg."),
+            ("📚", "Je kennisbank", "Ingelogde gebruikers krijgen een eigen kennisbank-bestand. Gasten delen één gezamenlijke kennisbank."),
+        ])
+        + kop("Eerlijk over de grenzen",
+              "De AI kan zich vergissen: controleer belangrijke feiten via de bronnen. De gratis AI-server kan soms traag zijn "
+              "of tijdelijk niet reageren. Bij hosting op Streamlit Cloud kunnen bestanden zoals accounts en kennisbank na een herstart "
+              "verdwijnen. Het inlogsysteem is bedoeld voor persoonlijk gebruik en niet voor het bewaren van gevoelige gegevens."),
+        unsafe_allow_html=True,
+    )
+    st.markdown("### Veelgestelde vragen")
+    with st.expander("Kost NEXUS AI geld?"):
+        st.write("De app zelf is gratis. De AI-motor draait op Pollinations: zonder sleutel gebruik je hun gratis server, "
+                 "die beperkingen kan hebben. Met een eigen sleutel van enter.pollinations.ai loopt het doorgaans stabieler; "
+                 "kijk daar voor de actuele voorwaarden.")
+    with st.expander("Moet ik inloggen om te chatten?"):
+        st.write("Nee, je kunt als gast chatten. Met een account krijg je een eigen kennisbank.")
+    with st.expander("Kan NEXUS AI ook andere talen?"):
+        st.write("Ja. Standaard antwoordt NEXUS AI in het Nederlands, maar vraag je om een andere taal of kies je de Polyglot Taalleraar, "
+                 "dan krijg je uitleg in het Nederlands en voorbeelden in de doeltaal.")
+    with st.expander("Waarom staat er soms een foutmelding over de AI-server?"):
+        st.write("Dan reageert de gratis AI-server niet. NEXUS AI laat dan de gevonden bronnen zien, zodat je toch iets aan je vraag hebt. "
+                 "Probeer het later opnieuw of vul een eigen sleutel in de zijbalk in.")
+    c1, c2 = st.columns(2)
+    c1.button("🚀 Start met chatten", key="over_chat", on_click=ga_naar, args=("chat",), type="primary")
+    if not st.session_state.gebruiker:
+        c2.button("🔐 Inloggen", key="over_login", on_click=ga_naar, args=("login",))
+
+
+def pagina_login():
+    if st.session_state.gebruiker:
+        st.success(f"Je bent ingelogd als {st.session_state.gebruiker}.")
+        st.button("🚀 Naar de chat", key="login_chat", on_click=ga_naar, args=("chat",), type="primary")
+        return
+    _, midden, _ = st.columns([1, 1.6, 1])
+    with midden:
+        st.markdown(kop("Welkom bij NEXUS AI", "Log in voor je eigen kennisbank, of ga als gast verder."), unsafe_allow_html=True)
+        tab_in, tab_nieuw = st.tabs(["Inloggen", "Account maken"])
+        with tab_in:
+            with st.form("login_form"):
+                naam = st.text_input("Gebruikersnaam")
+                ww = st.text_input("Wachtwoord", type="password")
+                if st.form_submit_button("Inloggen"):
+                    if controleer_login(naam, ww):
+                        log_in(naam.strip().lower())
+                        st.rerun()
+                    else:
+                        st.error("Onjuiste gebruikersnaam of wachtwoord.")
+        with tab_nieuw:
+            with st.form("registreer_form"):
+                nieuwe_naam = st.text_input("Kies een gebruikersnaam")
+                ww1 = st.text_input("Kies een wachtwoord (minstens 6 tekens)", type="password")
+                ww2 = st.text_input("Herhaal je wachtwoord", type="password")
+                if st.form_submit_button("Account maken"):
+                    if ww1 != ww2:
+                        st.error("De wachtwoorden komen niet overeen.")
+                    else:
+                        gelukt, resultaat = maak_account(nieuwe_naam, ww1)
+                        if gelukt:
+                            log_in(resultaat)
+                            st.rerun()
+                        else:
+                            st.error(resultaat)
+        st.button("Doorgaan als gast", key="gast", on_click=ga_naar, args=("chat",))
+
+
+if huidig == "home":
+    pagina_home()
+    st.stop()
+elif huidig == "over":
+    pagina_over()
+    st.stop()
+elif huidig == "login":
+    pagina_login()
+    st.stop()
+
 if "berichten" not in st.session_state:
     st.session_state.berichten = []
 
@@ -565,6 +961,11 @@ if "berichten" not in st.session_state:
 with st.sidebar:
     st.markdown('<div class="zijbalk-titel">⚡ NEXUS AI</div>', unsafe_allow_html=True)
     st.caption("Instellingen en geheugen")
+    if st.session_state.gebruiker:
+        st.success(f"Ingelogd als {st.session_state.gebruiker}")
+    else:
+        st.caption("Je chat als gast.")
+        st.button("🔐 Inloggen", key="zijbalk_login", on_click=ga_naar, args=("login",))
 
     persoonlijkheid = st.selectbox("AI-persoonlijkheid", list(PERSOONLIJKHEDEN.keys()))
     model = st.selectbox("Model", MODELLEN)
