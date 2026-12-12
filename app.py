@@ -180,14 +180,30 @@ div[data-testid="stChatMessage"] pre { border-radius: 12px; border: 1px solid va
 
 /* Invoer */
 div[data-testid="stBottom"], div[data-testid="stBottom"] > div { background: transparent; }
+div[data-testid="stChatInput"],
+div[data-testid="stChatInput"] > div {
+  background: rgba(255,255,255,0.94) !important;
+  border-radius: 18px;
+}
 div[data-testid="stChatInput"] {
-  background: rgba(15,23,42,0.75); border: 1px solid var(--rand); border-radius: 18px;
+  border: 1px solid var(--rand);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35);
 }
 div[data-testid="stChatInput"]:focus-within {
-  border-color: var(--cyaan); box-shadow: 0 0 0 3px rgba(56,189,248,0.20);
+  border-color: var(--cyaan); box-shadow: 0 0 0 3px rgba(56,189,248,0.35);
 }
-div[data-testid="stChatInput"] textarea { color: var(--tekst); }
+div[data-testid="stChatInput"] textarea {
+  background: transparent !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  caret-color: #000000;
+}
+div[data-testid="stChatInput"] textarea::placeholder {
+  color: #475569 !important;
+  -webkit-text-fill-color: #475569 !important;
+  opacity: 1;
+}
 .stTextInput input, div[data-baseweb="select"] > div {
   background: rgba(255,255,255,0.06) !important; color: var(--tekst) !important;
   border: 1px solid var(--rand) !important; border-radius: 12px !important;
@@ -664,4 +680,3 @@ if prompt:
 
     st.session_state.berichten.append(gebruiker)
     st.session_state.berichten.append(nieuw)
-    
