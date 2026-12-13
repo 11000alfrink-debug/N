@@ -42,7 +42,51 @@ EXPLOITANT_ADRES = ""     # postadres
 KVK_NUMMER = ""           # alleen invullen als je een bedrijf hebt
 CONTACT_EMAIL = ""        # e-mailadres voor vragen en privacyverzoeken
 
-AVATARS = {"user": None, "assistant": LOGO_PAD if os.path.exists(LOGO_PAD) else None}
+DAGLIMIET = 10            # gratis vragen per dag
+PRO_PRIJS = "€ 7,99"      # prijs NEXUS Pro per maand
+PRO_GEBRUIKERS = []       # gebruikersnamen die Pro hebben, bijv. ["jan", "piet"]
+
+
+@st.cache_resource
+def maak_avatars():
+    """Maakt rustige, ronde avatars in het kleurthema (zonder extra bestanden)."""
+    import tempfile
+
+    uit = {"user": None, "assistant": None}
+    try:
+        from PIL import Image as _Img, ImageDraw
+
+        S = 256
+        masker = _Img.new("L", (S, S), 0)
+        ImageDraw.Draw(masker).ellipse((0, 0, S - 1, S - 1), fill=255)
+
+        gebr = _Img.new("RGBA", (S, S), (22, 32, 51, 255))
+        d = ImageDraw.Draw(gebr)
+        d.ellipse((84, 50, 172, 138), fill=(148, 163, 184, 255))
+        d.ellipse((46, 150, 210, 334), fill=(148, 163, 184, 255))
+        d.ellipse((2, 2, S - 3, S - 3), outline=(56, 189, 248, 255), width=7)
+        gebr_uit = _Img.new("RGBA", (S, S), (0, 0, 0, 0))
+        gebr_uit.paste(gebr, (0, 0), masker)
+
+        if os.path.exists(LOGO_PAD):
+            basis = _Img.open(LOGO_PAD).convert("RGBA").resize((S, S))
+        else:
+            basis = _Img.new("RGBA", (S, S), (56, 189, 248, 255))
+        ai_uit = _Img.new("RGBA", (S, S), (0, 0, 0, 0))
+        ai_uit.paste(basis, (0, 0), masker)
+
+        map_ = tempfile.gettempdir()
+        pad_gebr = os.path.join(map_, "nexus_avatar_gebruiker.png")
+        pad_ai = os.path.join(map_, "nexus_avatar_ai.png")
+        gebr_uit.resize((128, 128)).save(pad_gebr)
+        ai_uit.resize((128, 128)).save(pad_ai)
+        uit = {"user": pad_gebr, "assistant": pad_ai}
+    except Exception:
+        pass
+    return uit
+
+
+AVATARS = maak_avatars()
 
 POLLINATIONS_GRATIS = "https://text.pollinations.ai/openai"
 POLLINATIONS_MET_SLEUTEL = "https://gen.pollinations.ai/v1/chat/completions"
@@ -206,11 +250,11 @@ T = {
     "o_h4": ("Privacy en veiligheid", "Privacy and security", "Confidentialité et sécurité", "Datenschutz und Sicherheit", "Privacidad y seguridad"),
     "o_t4": ("Eerlijk over wat er met je gegevens gebeurt:", "Honest about what happens to your data:", "En toute transparence sur l'usage de vos données :", "Ehrlich darüber, was mit deinen Daten passiert:", "Con total transparencia sobre lo que pasa con tus datos:"),
     "p1t": ("Wat wordt verstuurd", "What is sent", "Ce qui est envoyé", "Was gesendet wird", "Qué se envía"),
-    "p1d": ("De kernwoorden van je vraag gaan naar de zoekbronnen; je vraag en korte chatgeschiedenis naar de AI-server van Pollinations. Vul geen wachtwoorden of gevoelige gegevens in.",
-            "The keywords of your question go to the search sources; your question and a short chat history go to the Pollinations AI server. Don't enter passwords or sensitive data.",
-            "Les mots-clés de votre question vont aux sources de recherche ; votre question et un court historique vont au serveur d'IA de Pollinations. Ne saisissez ni mots de passe ni données sensibles.",
-            "Die Stichwörter deiner Frage gehen an die Suchquellen; deine Frage und ein kurzer Chatverlauf an den KI-Server von Pollinations. Gib keine Passwörter oder sensiblen Daten ein.",
-            "Las palabras clave de tu pregunta van a las fuentes de búsqueda; tu pregunta y un breve historial, al servidor de IA de Pollinations. No introduzcas contraseñas ni datos sensibles."),
+    "p1d": ("De kernwoorden van je vraag gaan naar de zoekbronnen; je vraag en korte chatgeschiedenis naar de AI-server van Pollinations. Vul geen wachtwoorden of gevoelige gegevens in. Afbeeldingen die je toevoegt worden ook meegestuurd.",
+            "The keywords of your question go to the search sources; your question and a short chat history go to the Pollinations AI server. Don't enter passwords or sensitive data. Images you add are sent along too.",
+            "Les mots-clés de votre question vont aux sources de recherche ; votre question et un court historique vont au serveur d'IA de Pollinations. Ne saisissez ni mots de passe ni données sensibles. Les images que vous ajoutez sont également transmises.",
+            "Die Stichwörter deiner Frage gehen an die Suchquellen; deine Frage und ein kurzer Chatverlauf an den KI-Server von Pollinations. Gib keine Passwörter oder sensiblen Daten ein. Bilder, die du hinzufügst, werden ebenfalls mitgesendet.",
+            "Las palabras clave de tu pregunta van a las fuentes de búsqueda; tu pregunta y un breve historial, al servidor de IA de Pollinations. No introduzcas contraseñas ni datos sensibles. Las imágenes que añades también se envían."),
     "p2t": ("Je account", "Your account", "Votre compte", "Dein Konto", "Tu cuenta"),
     "p2d": ("Wachtwoorden worden nooit leesbaar bewaard, maar als PBKDF2-SHA256-hash met een uniek zout.",
             "Passwords are never stored readably, only as a PBKDF2-SHA256 hash with a unique salt.",
@@ -315,6 +359,31 @@ T = {
     "acc_titel": ("Account", "Account", "Compte", "Konto", "Cuenta"),
     "acc_bevestig": ("Ja, verwijder mijn account en kennisbank", "Yes, delete my account and knowledge base", "Oui, supprimer mon compte et ma base de connaissances", "Ja, mein Konto und meine Wissensdatenbank löschen", "Sí, eliminar mi cuenta y mi base de conocimiento"),
     "acc_verwijder": ("Account verwijderen", "Delete account", "Supprimer le compte", "Konto löschen", "Eliminar cuenta"),
+    "nav_pro": ("NEXUS Pro", "NEXUS Pro", "NEXUS Pro", "NEXUS Pro", "NEXUS Pro"),
+    "st2_een": ("AI-model om mee te chatten", "AI model to chat with", "modèle d'IA pour discuter", "KI-Modell zum Chatten", "modelo de IA para chatear"),
+    "pro_titel": ("NEXUS Pro", "NEXUS Pro", "NEXUS Pro", "NEXUS Pro", "NEXUS Pro"),
+    "pro_sub": ("Haal meer uit NEXUS AI.", "Get more out of NEXUS AI.", "Tirez plus de NEXUS AI.", "Hol mehr aus NEXUS AI heraus.", "Saca más partido a NEXUS AI."),
+    "plan_gratis": ("Gratis", "Free", "Gratuit", "Kostenlos", "Gratis"),
+    "per_maand": ("per maand", "per month", "par mois", "pro Monat", "al mes"),
+    "pf1": ("{n} vragen per dag", "{n} questions per day", "{n} questions par jour", "{n} Fragen pro Tag", "{n} preguntas al día"),
+    "pf2": ("3 modellen om uit te kiezen", "3 models to choose from", "3 modèles au choix", "3 Modelle zur Auswahl", "3 modelos para elegir"),
+    "pf3": ("Alle bronnen met bronvermelding", "All sources with citations", "Toutes les sources avec références", "Alle Quellen mit Quellenangabe", "Todas las fuentes con citas"),
+    "pf4": ("Eigen kennisbank met account", "Your own knowledge base with an account", "Votre base de connaissances avec un compte", "Eigene Wissensdatenbank mit Konto", "Tu base de conocimiento con una cuenta"),
+    "pp1": ("Onbeperkt vragen", "Unlimited questions", "Questions illimitées", "Unbegrenzt Fragen", "Preguntas ilimitadas"),
+    "pp2": ("Alle beschikbare modellen", "All available models", "Tous les modèles disponibles", "Alle verfügbaren Modelle", "Todos los modelos disponibles"),
+    "pp3": ("Documenten uploaden (TXT, MD, PDF) en laten samenvatten", "Upload documents (TXT, MD, PDF) and have them summarised", "Importer des documents (TXT, MD, PDF) et les faire résumer", "Dokumente hochladen (TXT, MD, PDF) und zusammenfassen lassen", "Subir documentos (TXT, MD, PDF) y pedir un resumen"),
+    "pp4": ("Antwoorden downloaden als bestand", "Download answers as a file", "Télécharger les réponses en fichier", "Antworten als Datei herunterladen", "Descargar las respuestas como archivo"),
+    "pro_cta": ("Pro aanvragen", "Request Pro", "Demander Pro", "Pro anfragen", "Solicitar Pro"),
+    "pro_geen_betaling": ("Online betalen is in deze versie nog niet beschikbaar.", "Online payment is not available in this version yet.", "Le paiement en ligne n'est pas encore disponible dans cette version.", "Online-Zahlung ist in dieser Version noch nicht verfügbar.", "El pago en línea aún no está disponible en esta versión."),
+    "pro_actief": ("Je gebruikt NEXUS Pro.", "You are using NEXUS Pro.", "Vous utilisez NEXUS Pro.", "Du nutzt NEXUS Pro.", "Estás usando NEXUS Pro."),
+    "limiet_stand": ("Vandaag nog {n} vragen over.", "{n} questions left today.", "Encore {n} questions aujourd'hui.", "Heute noch {n} Fragen übrig.", "Hoy te quedan {n} preguntas."),
+    "limiet_bereikt": ("Je hebt je {n} gratis vragen van vandaag gebruikt. Met NEXUS Pro stel je onbeperkt vragen; morgen kun je weer gratis verder.", "You have used your {n} free questions for today. With NEXUS Pro you can ask without limit; tomorrow you can continue for free.", "Vous avez utilisé vos {n} questions gratuites du jour. Avec NEXUS Pro, les questions sont illimitées ; demain, vous pourrez continuer gratuitement.", "Du hast deine {n} kostenlosen Fragen für heute verbraucht. Mit NEXUS Pro fragst du unbegrenzt; morgen geht es kostenlos weiter.", "Has usado tus {n} preguntas gratuitas de hoy. Con NEXUS Pro preguntas sin límite; mañana puedes seguir gratis."),
+    "pro_upload": ("Document (Pro)", "Document (Pro)", "Document (Pro)", "Dokument (Pro)", "Documento (Pro)"),
+    "pro_doc_bron": ("Geüpload document", "Uploaded document", "Document importé", "Hochgeladenes Dokument", "Documento subido"),
+    "pro_download": ("Laatste antwoord downloaden", "Download last answer", "Télécharger la dernière réponse", "Letzte Antwort herunterladen", "Descargar la última respuesta"),
+    "pro_pdf_mis": ("PDF lezen is niet beschikbaar: voeg pypdf toe aan requirements.txt.", "Reading PDFs is unavailable: add pypdf to requirements.txt.", "La lecture des PDF est indisponible : ajoutez pypdf à requirements.txt.", "PDF-Lesen ist nicht verfügbar: füge pypdf zu requirements.txt hinzu.", "La lectura de PDF no está disponible: añade pypdf a requirements.txt."),
+    "img_standaard": ("Beschrijf deze afbeelding en leg uit wat erop te zien is.", "Describe this image and explain what it shows.", "Décris cette image et explique ce qu'elle montre.", "Beschreibe dieses Bild und erkläre, was darauf zu sehen ist.", "Describe esta imagen y explica qué se ve en ella."),
+    "img_tip": ("Tip: voeg met de knop in de chatbalk een afbeelding toe.", "Tip: add an image with the button in the chat bar.", "Astuce : ajoutez une image avec le bouton de la barre de discussion.", "Tipp: Füge über die Schaltfläche in der Chatleiste ein Bild hinzu.", "Consejo: añade una imagen con el botón de la barra de chat."),
     "chat_input": ("Vraag het NEXUS AI...", "Ask NEXUS AI...", "Demandez à NEXUS AI...", "Frag NEXUS AI...", "Pregunta a NEXUS AI..."),
     "spin": ("NEXUS AI zoekt en denkt na...", "NEXUS AI is searching and thinking...", "NEXUS AI cherche et réfléchit...", "NEXUS AI sucht und denkt nach...", "NEXUS AI busca y piensa..."),
     "bronnen_exp": ("Geraadpleegde internetbronnen", "Consulted internet sources", "Sources internet consultées", "Genutzte Internetquellen", "Fuentes de internet consultadas"),
@@ -467,30 +536,6 @@ div[data-testid="stChatMessage"] pre { border-radius: 12px; border: 1px solid va
 
 /* Invoer */
 div[data-testid="stBottom"], div[data-testid="stBottom"] > div { background: transparent; }
-div[data-testid="stChatInput"],
-div[data-testid="stChatInput"] > div {
-  background: rgba(255,255,255,0.94) !important;
-  border-radius: 18px;
-}
-div[data-testid="stChatInput"] {
-  border: 1px solid var(--rand);
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.35);
-}
-div[data-testid="stChatInput"]:focus-within {
-  border-color: var(--cyaan); box-shadow: 0 0 0 3px rgba(56,189,248,0.35);
-}
-div[data-testid="stChatInput"] textarea {
-  background: transparent !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  caret-color: #000000;
-}
-div[data-testid="stChatInput"] textarea::placeholder {
-  color: #475569 !important;
-  -webkit-text-fill-color: #475569 !important;
-  opacity: 1;
-}
 .stTextInput input, div[data-baseweb="select"] > div {
   background: rgba(255,255,255,0.06) !important; color: var(--tekst) !important;
   border: 1px solid var(--rand) !important; border-radius: 12px !important;
@@ -671,6 +716,74 @@ html { color-scheme: dark; }
 [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] { background: linear-gradient(135deg, #38bdf8, #818cf8) !important; color: #07101f !important; }
 
 .getal-vast { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 2.7rem; line-height: 1; color: #fff; }
+
+/* Selectboxen: donker en goed leesbaar */
+div[data-baseweb="select"] > div { background: #162033 !important; border: 1px solid rgba(148,163,184,.35) !important; border-radius: 12px !important; }
+div[data-baseweb="select"] > div:hover { border-color: #38bdf8 !important; }
+div[data-baseweb="select"] * { color: #f8fafc !important; -webkit-text-fill-color: #f8fafc !important; }
+div[data-baseweb="select"] svg { fill: #cbd5e1 !important; }
+
+/* Chatinvoer: donker glas */
+div[data-testid="stChatInput"], div[data-testid="stChatInput"] > div { background: #0f172a !important; border-radius: 18px; }
+div[data-testid="stChatInput"] { border: 1px solid rgba(56,189,248,.55); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+div[data-testid="stChatInput"]:focus-within { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,.28); }
+div[data-testid="stChatInput"] textarea { background: transparent !important; color: #f8fafc !important; -webkit-text-fill-color: #f8fafc !important; caret-color: #38bdf8; }
+div[data-testid="stChatInput"] textarea::placeholder { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important; opacity: 1; }
+[data-testid="stChatInputSubmitButton"] { color: #38bdf8 !important; background: transparent !important; }
+[data-testid="stBottom"], [data-testid="stBottom"] > div, [data-testid="stBottomBlockContainer"] { background: transparent !important; }
+.block-container { padding-bottom: 7rem; }
+
+/* Compacte chatkop */
+.hero-slank { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .55rem 1rem; margin-bottom: .6rem;
+  border-radius: 16px; background: var(--glas); border: 1px solid var(--rand); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.hero-slank-titel { font-family: 'Sora', sans-serif; font-weight: 700; font-size: 1.05rem; color: #f8fafc; }
+.hero-slank .logo { height: 1.6rem; width: 1.6rem; border-radius: 8px; }
+.hero-slank-tekst { color: var(--dim); font-size: .85rem; }
+
+/* Abonnementen */
+.plannen { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.plan { padding: 1.6rem; border-radius: 22px; background: var(--glas); border: 1px solid var(--rand); backdrop-filter: blur(16px); }
+.plan-pro { border-color: rgba(56,189,248,.55); box-shadow: 0 20px 50px rgba(56,189,248,.18); }
+.plan h3 { margin: 0 0 .4rem; }
+.prijs { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 2.3rem; color: #fff; margin-bottom: .8rem; }
+.prijs small { font-size: .95rem; font-weight: 500; color: var(--dim); }
+.plan ul { list-style: none; margin: 0; padding: 0; }
+.plan li { position: relative; padding: .35rem 0 .35rem 1.4rem; color: #cbd5e1; line-height: 1.5; }
+.plan li::before { content: ""; position: absolute; left: 0; top: .85rem; width: 8px; height: 8px; border-radius: 2px; background: linear-gradient(135deg, #38bdf8, #818cf8); }
+
+/* Tabellen, schema's en code in antwoorden: duidelijk leesbaar */
+[data-testid="stMarkdownContainer"] table { display: block; max-width: 100%; overflow-x: auto; border-collapse: separate; border-spacing: 0;
+  margin: .7rem 0; background: #0f172a; border: 1px solid rgba(148,163,184,.35); border-radius: 12px; }
+[data-testid="stMarkdownContainer"] th { background: #162033; color: #f8fafc; font-weight: 600; text-align: left; padding: .6rem .9rem;
+  border-bottom: 1px solid rgba(148,163,184,.35); white-space: nowrap; }
+[data-testid="stMarkdownContainer"] td { color: #e2e8f0; padding: .55rem .9rem; border-bottom: 1px solid rgba(148,163,184,.16); }
+[data-testid="stMarkdownContainer"] tr:last-child td { border-bottom: none; }
+[data-testid="stMarkdownContainer"] tbody tr:nth-child(even) td { background: rgba(255,255,255,.025); }
+div[data-testid="stChatMessage"] pre, [data-testid="stMarkdownContainer"] pre { background: #0b1220 !important; border: 1px solid rgba(148,163,184,.35);
+  border-radius: 12px; padding: 1rem; overflow: auto; }
+[data-testid="stMarkdownContainer"] pre code { color: #e2e8f0; background: transparent !important; font-size: .9rem; line-height: 1.55; }
+[data-testid="stMarkdownContainer"] :not(pre) > code { background: rgba(56,189,248,.14) !important; color: #7dd3fc !important;
+  padding: .12rem .42rem; border-radius: 6px; font-size: .88em; }
+[data-testid="stMarkdownContainer"] blockquote { border-left: 3px solid #38bdf8; background: rgba(56,189,248,.07); color: #cbd5e1;
+  margin: .6rem 0; padding: .5rem 1rem; border-radius: 0 10px 10px 0; }
+[data-testid="stMarkdownContainer"] strong { color: #f8fafc; }
+[data-testid="stChatInput"] button { color: #38bdf8 !important; background: transparent !important; }
+
+/* Rustiger en netter */
+.o1 { opacity: .16; } .o2 { opacity: .18; } .o3 { opacity: .10; } .aurora { opacity: .6; }
+.hero-titel { filter: none; }
+.kaart:hover { transform: translateY(-4px); }
+.stButton > button { min-height: 2.7rem; font-size: .95rem; }
+div[data-baseweb="select"] > div { min-height: 2.7rem; }
+.nav-merk { padding-top: .35rem; }
+.chip { font-size: .78rem; }
+.sectiekop { font-size: 1.5rem; }
+.stApp p, .stApp li { line-height: 1.65; }
+div[data-testid="stChatMessage"] { gap: .9rem; }
+[data-testid="stSpinner"] * { color: #94a3b8 !important; }
+[data-testid="stDeployButton"], [data-testid="stAppDeployButton"], [data-testid="stMainMenu"] { display: none; }
+* { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.35) transparent; }
+::selection { background: rgba(56,189,248,.35); color: #ffffff; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -991,17 +1104,26 @@ def onderzoek_en_bewaar(onderwerp):
 # ----------------------------------------------------------------------------
 # AI-engine (Pollinations)
 # ----------------------------------------------------------------------------
-def bouw_berichten(prompt, historie, persoonlijkheid, bronnen):
+def bouw_berichten(prompt, historie, persoonlijkheid, bronnen, afbeeldingen=None):
     systeem = BASIS_PROMPT.format(taal=TAALNAMEN[st.session_state.get("taal", "nl")],
                                   datum=datetime.date.today().strftime("%d-%m-%Y"))
     systeem += "\n\n" + PERSOONLIJKHEDEN[persoonlijkheid]
     if bronnen:
-        context = "\n".join(f"[{b['bron']}] {b['titel']}: {b['tekst']}" for b in bronnen)[:7000]
+        context = "\n".join(f"[{b['bron']}] {b['titel']}: {b['tekst']}" for b in bronnen)[:10000]
         systeem += "\n\nCurrent information from internet sources and the knowledge base (may be incomplete):\n" + context
     berichten = [{"role": "system", "content": systeem}]
     for m in historie[-8:]:
         berichten.append({"role": m["rol"], "content": m["tekst"]})
-    berichten.append({"role": "user", "content": prompt})
+    if afbeeldingen:
+        import base64
+
+        inhoud = [{"type": "text", "text": prompt}] + [
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(b).decode()}}
+            for b in afbeeldingen
+        ]
+        berichten.append({"role": "user", "content": inhoud})
+    else:
+        berichten.append({"role": "user", "content": prompt})
     return berichten
 
 
@@ -1137,6 +1259,39 @@ def is_zelfvraag(prompt):
     return len(p.split()) <= 9 and bool(ZELFVRAGEN.search(p))
 
 
+def lees_invoer(invoer):
+    """Haalt tekst en bijgevoegde bestanden uit de waarde van de chatbalk."""
+    if invoer is None:
+        return "", []
+    if isinstance(invoer, str):
+        return invoer.strip(), []
+    tekst = getattr(invoer, "text", None)
+    bestanden = getattr(invoer, "files", None)
+    if isinstance(invoer, dict):
+        tekst = invoer.get("text", tekst)
+        bestanden = invoer.get("files", bestanden)
+    return (tekst or "").strip(), list(bestanden or [])[:3]
+
+
+def verwerk_afbeeldingen(bestanden):
+    """Verkleint afbeeldingen (max. 1024 px) en zet ze om naar JPEG-bytes."""
+    import io
+
+    uit = []
+    for f in bestanden[:3]:
+        try:
+            from PIL import Image as _Img
+
+            img = _Img.open(io.BytesIO(f.getvalue())).convert("RGB")
+            img.thumbnail((1024, 1024))
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=85)
+            uit.append(buf.getvalue())
+        except Exception:
+            continue
+    return uit
+
+
 def bronnen_markdown(bronnen):
     if not bronnen:
         return t("geen_bronnen")
@@ -1247,7 +1402,7 @@ def uitloggen():
 
 
 huidig = st.session_state.pagina
-nav = st.columns([2.6, 1, 1, 1, 1.9, 1.5])
+nav = st.columns([2.2, 1, 1, 1, 1.1, 1.9, 1.5])
 with nav[0]:
     st.markdown(f'<div class="nav-merk">{logo_img()} NEXUS AI</div>', unsafe_allow_html=True)
 for kol, sleutel in zip(nav[1:4], ["home", "over", "chat"]):
@@ -1255,12 +1410,15 @@ for kol, sleutel in zip(nav[1:4], ["home", "over", "chat"]):
         st.button(t("nav_" + sleutel), key=f"nav_{sleutel}", on_click=ga_naar, args=(sleutel,),
                   type="primary" if huidig == sleutel else "secondary")
 with nav[4]:
+    st.button(t("nav_pro"), key="nav_pro", on_click=ga_naar, args=("pro",),
+              type="primary" if huidig == "pro" else "secondary")
+with nav[5]:
     if st.session_state.gebruiker:
         st.button(f"{st.session_state.gebruiker} · {t('nav_uit')}", key="nav_uit", on_click=uitloggen)
     else:
         st.button(t("nav_login"), key="nav_in", on_click=ga_naar, args=("login",),
                   type="primary" if huidig == "login" else "secondary")
-with nav[5]:
+with nav[6]:
     st.selectbox("Language", list(TALEN), format_func=lambda c: TALEN[c],
                  key="taal", label_visibility="collapsed")
 
@@ -1309,7 +1467,7 @@ def pagina_home():
         f"@keyframes telmodel{{from{{--n:0}}to{{--n:{n_modellen}}}}}</style>"
         '<div class="stats">'
         f'<div class="stat"><div class="getal t5"></div><small>{t("st1")}</small></div>'
-        f'<div class="stat"><div class="getal tm"></div><small>{t("st2")}</small></div>'
+        f'<div class="stat"><div class="getal tm"></div><small>{t("st2_een") if n_modellen == 1 else t("st2")}</small></div>'
         f'<div class="stat"><div class="getal t3"></div><small>{t("st3")}</small></div>'
         f'<div class="stat"><div class="getal-vast">1M+</div><small>{t("st4")}</small></div>'
         "</div>"
@@ -1399,15 +1557,15 @@ def pagina_login():
 JURIDISCH = {
     "privacy": {
         "nl": ("Privacyverklaring", [
-            ("Welke gegevens verwerken we", "Je vragen en je recente chatgeschiedenis, om een antwoord te kunnen geven. Je chat blijft in je browsersessie en wordt niet in een database van ons bewaard. Bij een account bewaren we je gebruikersnaam en een versleutelde hash van je wachtwoord (nooit het wachtwoord zelf), plus de onderwerpen die je in je kennisbank opslaat. Technische gegevens zoals je IP-adres worden verwerkt door de hostingdienst en door de diensten hieronder."),
-            ("Met wie delen we gegevens", "Om te kunnen antwoorden deelt NEXUS AI gegevens met derde partijen: de AI-dienst Pollinations (je vraag en recente chatgeschiedenis) en de zoekbronnen Google Nieuws, DuckDuckGo, Wikipedia (Wikimedia), OpenAlex en Hugging Face (kernwoorden uit je vraag). Sommige van deze partijen zitten buiten de Europese Unie. Voer daarom geen gevoelige of vertrouwelijke gegevens in."),
+            ("Welke gegevens verwerken we", "Je vragen en je recente chatgeschiedenis, om een antwoord te kunnen geven. Geüploade afbeeldingen en documenten (NEXUS Pro) worden alleen tijdelijk in het geheugen gebruikt om te antwoorden en door ons niet bewaard. Je chat blijft in je browsersessie en wordt niet in een database van ons bewaard. Bij een account bewaren we je gebruikersnaam en een versleutelde hash van je wachtwoord (nooit het wachtwoord zelf), plus de onderwerpen die je in je kennisbank opslaat. Technische gegevens zoals je IP-adres worden verwerkt door de hostingdienst en door de diensten hieronder."),
+            ("Met wie delen we gegevens", "Om te kunnen antwoorden deelt NEXUS AI gegevens met derde partijen: de AI-dienst Pollinations (je vraag, recente chatgeschiedenis, geüploade afbeeldingen en documenten) en de zoekbronnen Google Nieuws, DuckDuckGo, Wikipedia (Wikimedia), OpenAlex en Hugging Face (kernwoorden uit je vraag). Sommige van deze partijen zitten buiten de Europese Unie. Voer daarom geen gevoelige of vertrouwelijke gegevens in."),
             ("Waarom en hoe lang", "We gebruiken je gegevens alleen om de dienst te leveren. Een chat verdwijnt zodra je de pagina vernieuwt of de chat wist. Je account en kennisbank blijven bewaard tot je je account verwijdert; dat kun je zelf doen in de zijbalk."),
             ("Je rechten", "Je hebt recht op inzage, correctie en verwijdering van je gegevens, op beperking van de verwerking en bezwaar, en je mag een klacht indienen bij de Autoriteit Persoonsgegevens. Neem hiervoor contact op met de beheerder van deze dienst."),
             ("Cookies", "NEXUS AI zelf plaatst geen advertentie- of trackingcookies. De hostingdienst kan technisch noodzakelijke cookies of opslag gebruiken om de pagina te laten werken."),
         ]),
         "en": ("Privacy policy", [
-            ("What data we process", "Your questions and recent chat history, in order to give an answer. Your chat stays in your browser session and is not stored in a database of ours. With an account we store your username and an encrypted hash of your password (never the password itself), plus the topics you save to your knowledge base. Technical data such as your IP address is processed by the hosting provider and by the services listed below."),
-            ("Who we share data with", "To answer, NEXUS AI shares data with third parties: the AI service Pollinations (your question and recent chat history) and the search sources Google News, DuckDuckGo, Wikipedia (Wikimedia), OpenAlex and Hugging Face (keywords from your question). Some of these parties are located outside the European Union. Do not enter sensitive or confidential information."),
+            ("What data we process", "Your questions and recent chat history, in order to give an answer. Uploaded images and documents (NEXUS Pro) are only held temporarily in memory to answer and are not stored by us. Your chat stays in your browser session and is not stored in a database of ours. With an account we store your username and an encrypted hash of your password (never the password itself), plus the topics you save to your knowledge base. Technical data such as your IP address is processed by the hosting provider and by the services listed below."),
+            ("Who we share data with", "To answer, NEXUS AI shares data with third parties: the AI service Pollinations (your question, recent chat history, uploaded images and documents) and the search sources Google News, DuckDuckGo, Wikipedia (Wikimedia), OpenAlex and Hugging Face (keywords from your question). Some of these parties are located outside the European Union. Do not enter sensitive or confidential information."),
             ("Why and how long", "We use your data only to provide the service. A chat disappears as soon as you refresh the page or clear the chat. Your account and knowledge base are kept until you delete your account, which you can do yourself in the sidebar."),
             ("Your rights", "You have the right to access, correct and delete your data, to restrict processing and to object, and you may lodge a complaint with your data protection authority. Contact the operator of this service for any request."),
             ("Cookies", "NEXUS AI itself places no advertising or tracking cookies. The hosting provider may use technically necessary cookies or storage to make the page work."),
@@ -1464,6 +1622,85 @@ def pagina_juridisch(soort):
     st.button(t("nav_home"), key="jur_terug", on_click=ga_naar, args=("home",))
 
 
+GEBRUIK_PAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gebruik.json")
+
+
+def is_pro():
+    return st.session_state.get("gebruiker") in PRO_GEBRUIKERS
+
+
+def _gebruik_laden():
+    try:
+        with open(GEBRUIK_PAD, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def gebruikt_vandaag():
+    vandaag = datetime.date.today().isoformat()
+    naam = st.session_state.get("gebruiker")
+    gegevens = _gebruik_laden().get(naam, {}) if naam else st.session_state.get("gast_gebruik", {})
+    return gegevens.get("n", 0) if gegevens.get("datum") == vandaag else 0
+
+
+def tel_gebruik():
+    vandaag = datetime.date.today().isoformat()
+    nieuw = {"datum": vandaag, "n": gebruikt_vandaag() + 1}
+    naam = st.session_state.get("gebruiker")
+    if naam:
+        data = _gebruik_laden()
+        data[naam] = nieuw
+        try:
+            with open(GEBRUIK_PAD, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+        except Exception:
+            pass
+    else:
+        st.session_state["gast_gebruik"] = nieuw
+
+
+def lees_document(doc):
+    try:
+        if doc.name.lower().endswith(".pdf"):
+            try:
+                from pypdf import PdfReader
+            except Exception:
+                st.warning(t("pro_pdf_mis"))
+                return ""
+            tekst = "\n".join((p.extract_text() or "") for p in PdfReader(doc).pages)
+        else:
+            tekst = doc.getvalue().decode("utf-8", errors="ignore")
+        return tekst.strip()[:20000]
+    except Exception:
+        return ""
+
+
+def pagina_pro():
+    def lijst(sleutels):
+        return "<ul>" + "".join(f"<li>{t(k, n=DAGLIMIET)}</li>" for k in sleutels) + "</ul>"
+
+    st.markdown(
+        f'<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">{t("pro_titel")}</h1>'
+        f'<p class="hero-tekst">{t("pro_sub")}</p></div></div>'
+        '<div class="plannen">'
+        f'<div class="plan"><h3>{t("plan_gratis")}</h3><div class="prijs">€ 0</div>'
+        + lijst(["pf1", "pf2", "pf3", "pf4"])
+        + '</div><div class="plan plan-pro">'
+        f'<h3>NEXUS Pro</h3><div class="prijs">{PRO_PRIJS} <small>{t("per_maand")}</small></div>'
+        + lijst(["pp1", "pp2", "pp3", "pp4"])
+        + "</div></div>",
+        unsafe_allow_html=True,
+    )
+    if is_pro():
+        st.success(t("pro_actief"))
+    elif CONTACT_EMAIL:
+        st.link_button(t("pro_cta"), f"mailto:{CONTACT_EMAIL}?subject=NEXUS%20Pro")
+    st.caption(t("pro_geen_betaling"))
+    st.button(t("nav_chat"), key="pro_chat", on_click=ga_naar, args=("chat",), type="primary")
+
+
 if huidig == "home":
     pagina_home()
     voet()
@@ -1474,6 +1711,10 @@ elif huidig == "over":
     st.stop()
 elif huidig == "login":
     pagina_login()
+    voet()
+    st.stop()
+elif huidig == "pro":
+    pagina_pro()
     voet()
     st.stop()
 elif huidig in ("privacy", "voorwaarden"):
@@ -1495,12 +1736,23 @@ with st.sidebar:
         st.caption(t("sb_gast"))
         st.button(t("nav_login"), key="zijbalk_login", on_click=ga_naar, args=("login",))
 
+    if not is_pro():
+        st.caption(t("limiet_stand", n=max(0, DAGLIMIET - gebruikt_vandaag())))
+        st.button(t("nav_pro"), key="zb_pro", on_click=ga_naar, args=("pro",))
+
     persoonlijkheid = st.selectbox(t("sb_pers"), list(PERSOONLIJKHEDEN.keys()),
                                    format_func=lambda k: t("pers_" + k), key="sel_pers")
     modellen = laad_modellen(bool(st.session_state.get("sel_sleutel", "").strip()))
+    if not is_pro():
+        modellen = modellen[:3]
     model = st.selectbox(t("sb_model"), modellen, key="sel_model")
     api_key = st.text_input(t("sb_sleutel"), type="password", placeholder="sk_...",
                             help=t("sb_sleutel_help"), key="sel_sleutel").strip()
+    doc_tekst, doc_naam = "", ""
+    if is_pro():
+        doc = st.file_uploader(t("pro_upload"), type=["txt", "md", "pdf"], key="sel_doc")
+        if doc is not None:
+            doc_naam, doc_tekst = doc.name, lees_document(doc)
 
     st.divider()
     st.markdown("#### " + t("sb_geheugen"))
@@ -1528,6 +1780,10 @@ with st.sidebar:
     if st.button(t("sb_wis")):
         st.session_state.berichten = []
         st.rerun()
+    if is_pro():
+        laatste = next((m["tekst"] for m in reversed(st.session_state.berichten) if m["rol"] == "assistant"), "")
+        if laatste:
+            st.download_button(t("pro_download"), data=laatste, file_name="nexus-ai-antwoord.md", mime="text/markdown")
     if st.session_state.gebruiker:
         with st.expander(t("acc_titel")):
             akkoord = st.checkbox(t("acc_bevestig"), key="acc_ok")
@@ -1541,25 +1797,44 @@ with st.sidebar:
 # ----------------------------------------------------------------------------
 # Chatscherm: welkomstkaart + snelstart
 # ----------------------------------------------------------------------------
-st.markdown(
-    '<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">NEXUS AI</h1>'
-    f'<p class="hero-tekst">{t("chat_hero")}</p>'
-    + "".join(f'<span class="chip">{x}</span>' for x in BRONNEN)
-    + "</div></div>",
-    unsafe_allow_html=True,
-)
+try:
+    invoer_ruw = st.chat_input(t("chat_input"), accept_file="multiple", file_type=["png", "jpg", "jpeg", "webp"])
+except TypeError:  # oudere Streamlit-versie zonder bestandsupload in de chatbalk
+    invoer_ruw = st.chat_input(t("chat_input"))
+invoer, afbeeldingen = lees_invoer(invoer_ruw)
+if afbeeldingen and not invoer:
+    invoer = t("img_standaard")
+prompt = invoer or st.session_state.pop("snelstart", None)
+begonnen = bool(st.session_state.berichten) or bool(prompt)
 
-for i, (kolom, (label, vraag)) in enumerate(zip(st.columns(4), snelstart())):
-    with kolom:
-        if st.button(label, key=f"snel_{i}"):
-            st.session_state.snelstart = vraag
+if begonnen:
+    st.markdown(
+        f'<div class="hero-slank"><span class="hero-slank-titel">{logo_img()} NEXUS AI</span>'
+        f'<span class="hero-slank-tekst">{t("pers_" + persoonlijkheid)} · {html.escape(str(model))}</span></div>',
+        unsafe_allow_html=True,
+    )
+else:
+    st.markdown(
+        '<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">NEXUS AI</h1>'
+        f'<p class="hero-tekst">{t("chat_hero")}</p>'
+        + "".join(f'<span class="chip">{x}</span>' for x in BRONNEN)
+        + "</div></div>",
+        unsafe_allow_html=True,
+    )
+    for i, (kolom, (label, vraag)) in enumerate(zip(st.columns(4), snelstart())):
+        with kolom:
+            if st.button(label, key=f"snel_{i}"):
+                st.session_state.snelstart = vraag
+                st.rerun()
 
 
-st.caption(t("ai_noot"))
+st.caption(t("ai_noot") + ("" if begonnen else " " + t("img_tip")))
 
 
 def toon_bericht(m):
     with st.chat_message(m["rol"], avatar=AVATARS[m["rol"]]):
+        for img in m.get("afbeeldingen", []):
+            st.image(img, width=260)
         st.markdown(m["tekst"])
         if m["rol"] == "assistant" and m.get("bronnen"):
             with st.expander(t("bronnen_exp")):
@@ -1572,25 +1847,31 @@ for bericht in st.session_state.berichten:
 # ----------------------------------------------------------------------------
 # Nieuwe vraag verwerken
 # ----------------------------------------------------------------------------
-invoer = st.chat_input(t("chat_input"))
-prompt = invoer or st.session_state.pop("snelstart", None)
-
 if prompt:
-    gebruiker = {"rol": "user", "tekst": prompt}
+    img_data = verwerk_afbeeldingen(afbeeldingen)
+    gebruiker = {"rol": "user", "tekst": prompt, "afbeeldingen": img_data}
     toon_bericht(gebruiker)
 
     with st.chat_message("assistant", avatar=AVATARS["assistant"]):
         nieuw = None
-        if is_zelfvraag(prompt):
+        if (not is_pro()) and gebruikt_vandaag() >= DAGLIMIET and not is_zelfvraag(prompt):
+            tekst = t("limiet_bereikt", n=DAGLIMIET)
+            st.markdown(tekst)
+            st.button(t("nav_pro"), key="limiet_pro", on_click=ga_naar, args=("pro",))
+            nieuw = {"rol": "assistant", "tekst": tekst, "bronnen": []}
+        elif is_zelfvraag(prompt):
             tekst = t("zelf_antwoord", model=model)
             st.markdown(tekst)
             nieuw = {"rol": "assistant", "tekst": tekst, "bronnen": []}
         else:
+            tel_gebruik()
             with st.spinner(t("spin")):
                 bronnen = ai_kennis(prompt) + zoek_kennisbank(prompt)
+                if doc_tekst:
+                    bronnen.insert(0, {"bron": t("pro_doc_bron"), "titel": doc_naam, "tekst": doc_tekst[:8000], "url": ""})
                 if len(prompt.split()) > 2:
                     bronnen += verzamel_bronnen(prompt)
-                berichten = bouw_berichten(prompt, list(st.session_state.berichten), persoonlijkheid, bronnen)
+                berichten = bouw_berichten(prompt, list(st.session_state.berichten), persoonlijkheid, bronnen, img_data)
             antwoord = None
             try:
                 antwoord = st.write_stream(vraag_ai_stream(berichten, model, api_key))
