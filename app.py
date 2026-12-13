@@ -21,7 +21,15 @@ import streamlit as st
 # ----------------------------------------------------------------------------
 # Pagina-instellingen
 # ----------------------------------------------------------------------------
-st.set_page_config(page_title="NEXUS AI", page_icon="⚡", layout="wide", initial_sidebar_state="expanded")
+LOGO_PAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")
+try:
+    from PIL import Image
+
+    _icoon = Image.open(LOGO_PAD)
+except Exception:
+    _icoon = "⚡"
+
+st.set_page_config(page_title="NEXUS AI", page_icon=_icoon, layout="wide", initial_sidebar_state="expanded")
 
 KENNISBANK_PAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kennisbank.json")
 HEADERS = {
@@ -34,40 +42,272 @@ POLLINATIONS_GRATIS = "https://text.pollinations.ai/openai"
 POLLINATIONS_MET_SLEUTEL = "https://gen.pollinations.ai/v1/chat/completions"
 MODELLEN = ["openai", "mistral", "deepseek", "qwen-coder"]
 
-SNELSTART = [
-    ("📰 Laatste Nieuws", "Wat is het laatste nieuws van vandaag in Nederland en de wereld?"),
-    (
-        "🐍 Python Game",
-        "Schrijf een leuke, kleine Python-game (zoals galgje of raad-het-getal) "
-        "die ik direct in de terminal kan draaien, met korte uitleg.",
-    ),
-    ("🚀 Ruimtevaart Feit", "Vertel me een verrassend feit over ruimtevaart, met recente ontwikkelingen."),
-    (
-        "🇪🇸 Spaans Leren",
-        "Leer me de 10 handigste Spaanse zinnen voor op vakantie, "
-        "met uitspraak en vertaling naar het Nederlands.",
-    ),
-]
+TALEN = {"nl": ("🇳🇱", "Nederlands"), "en": ("🇬🇧", "English"), "fr": ("🇫🇷", "Français"),
+         "de": ("🇩🇪", "Deutsch"), "es": ("🇪🇸", "Español")}
+TAALNAMEN = {"nl": "Dutch", "en": "English", "fr": "French", "de": "German", "es": "Spanish"}
 
 BASIS_PROMPT = (
-    "Je bent NEXUS AI, een slimme, vriendelijke assistent. "
-    "Je spreekt standaard vloeiend, natuurlijk en foutloos Nederlands, zonder kromme letterlijke "
-    "vertalingen uit het Engels. Antwoord alleen in een andere taal als de gebruiker daar zelf om "
-    "vraagt of als er een taalles wordt gevolgd (leg dan uit in het Nederlands en toon de zinnen "
-    "in de doeltaal). Gebruik Markdown voor structuur en zet code altijd in codeblokken. "
-    "Gebruik de aangeleverde internetbronnen en kennisbank wanneer ze relevant zijn, noem de bron "
-    "bij naam en verzin nooit feiten. Als iets onzeker is, zeg dat eerlijk. "
-    "Vandaag is het {datum}."
+    "You are NEXUS AI, a smart and friendly assistant. By default, answer in fluent, natural, error-free {taal} "
+    "(never literal translations). If the user clearly writes in another language, reply in that language. "
+    "During a language lesson, explain in {taal} and show the phrases in the target language. "
+    "Use Markdown and put code in code blocks. Use the supplied internet sources and knowledge base when relevant, "
+    "name the source, and never invent facts. If something is uncertain, say so honestly. Today is {datum}."
 )
 
 PERSOONLIJKHEDEN = {
-    "🧠 Slimme Allesweter": "Je bent een brede, heldere uitlegger die complexe onderwerpen simpel en "
-    "nauwkeurig maakt. Geef compacte antwoorden met waar nuttig een voorbeeld.",
-    "💻 Meester-Programmeur": "Je bent een ervaren softwareontwikkelaar. Geef werkende, nette code met "
-    "korte uitleg, benoem randgevallen en kies standaard Python tenzij anders gevraagd.",
-    "🌍 Polyglot Taalleraar": "Je bent een geduldige taalleraar. Geef bij elke zin de uitspraak (in "
-    "Nederlandse klanken), de vertaling en een kort voorbeeld. Corrigeer fouten vriendelijk.",
+    "allesweter": "You are a broad, clear explainer who makes complex topics simple and accurate. "
+    "Keep answers compact and add an example when useful.",
+    "programmeur": "You are an experienced software developer. Give working, clean code with a short explanation, "
+    "mention edge cases and default to Python unless asked otherwise.",
+    "taalleraar": "You are a patient language teacher. For every sentence give the pronunciation (in sounds the "
+    "user can read easily), the translation and a short example. Correct mistakes kindly.",
 }
+
+# Vertalingen in de volgorde: nl, en, fr, de, es
+T = {
+    "nav_home": ("Home", "Home", "Accueil", "Start", "Inicio"),
+    "nav_over": ("Over ons", "About us", "À propos", "Über uns", "Sobre nosotros"),
+    "nav_chat": ("Chat", "Chat", "Chat", "Chat", "Chat"),
+    "nav_login": ("🔐 Inloggen", "🔐 Log in", "🔐 Connexion", "🔐 Anmelden", "🔐 Iniciar sesión"),
+    "nav_uit": ("Uitloggen", "Log out", "Déconnexion", "Abmelden", "Cerrar sesión"),
+    "w1": ("Antwoorden met <b>live nieuws</b>", "Answers with <b>live news</b>", "Des réponses avec <b>l'actualité en direct</b>", "Antworten mit <b>Live-Nachrichten</b>", "Respuestas con <b>noticias en directo</b>"),
+    "w2": ("Hulp bij <b>code en games</b>", "Help with <b>code and games</b>", "De l'aide pour le <b>code et les jeux</b>", "Hilfe bei <b>Code und Spielen</b>", "Ayuda con <b>código y juegos</b>"),
+    "w3": ("Oefen een <b>vreemde taal</b>", "Practise a <b>foreign language</b>", "Pratiquez une <b>langue étrangère</b>", "Übe eine <b>Fremdsprache</b>", "Practica un <b>idioma extranjero</b>"),
+    "w4": ("Duik in <b>wetenschap</b>", "Dive into <b>science</b>", "Plongez dans la <b>science</b>", "Tauche in die <b>Wissenschaft</b> ein", "Sumérgete en la <b>ciencia</b>"),
+    "hero_tekst": ("Een AI-assistent die niet gokt, maar eerst het internet raadpleegt. Je krijgt een antwoord met de bronnen erbij, zodat je alles zelf kunt nalezen.",
+                   "An AI assistant that doesn't guess but checks the internet first. You get an answer with its sources, so you can verify everything yourself.",
+                   "Un assistant IA qui ne devine pas, mais consulte d'abord internet. Vous obtenez une réponse avec ses sources pour tout vérifier vous-même.",
+                   "Ein KI-Assistent, der nicht rät, sondern zuerst das Internet befragt. Du bekommst eine Antwort samt Quellen und kannst alles selbst nachprüfen.",
+                   "Un asistente de IA que no adivina, sino que primero consulta internet. Recibes una respuesta con sus fuentes para que lo compruebes tú mismo."),
+    "cta_chat": ("🚀 Start met chatten", "🚀 Start chatting", "🚀 Commencer à discuter", "🚀 Jetzt chatten", "🚀 Empezar a chatear"),
+    "cta_login": ("🔐 Inloggen of account maken", "🔐 Log in or sign up", "🔐 Connexion ou inscription", "🔐 Anmelden oder registrieren", "🔐 Iniciar sesión o registrarse"),
+    "cta_over": ("ℹ️ Over ons", "ℹ️ About us", "ℹ️ À propos", "ℹ️ Über uns", "ℹ️ Sobre nosotros"),
+    "cta_onder": ("✨ Probeer NEXUS AI nu", "✨ Try NEXUS AI now", "✨ Essayez NEXUS AI", "✨ Teste NEXUS AI jetzt", "✨ Prueba NEXUS AI ahora"),
+    "st1": ("live bronnen per vraag", "live sources per question", "sources en direct par question", "Live-Quellen pro Frage", "fuentes en vivo por pregunta"),
+    "st2": ("AI-modellen om uit te kiezen", "AI models to choose from", "modèles d'IA au choix", "KI-Modelle zur Auswahl", "modelos de IA para elegir"),
+    "st3": ("persoonlijkheden: allesweter, programmeur, taalleraar", "personalities: all-rounder, programmer, language tutor", "personnalités : touche-à-tout, programmeur, professeur de langues", "Persönlichkeiten: Allrounder, Programmierer, Sprachlehrer", "personalidades: sabelotodo, programador, profesor de idiomas"),
+    "h_alles": ("Alles wat je nodig hebt in één app", "Everything you need in one app", "Tout ce qu'il vous faut dans une seule app", "Alles, was du brauchst, in einer App", "Todo lo que necesitas en una sola app"),
+    "h_zo": ("Zo werkt het", "How it works", "Comment ça marche", "So funktioniert's", "Cómo funciona"),
+    "f1t": ("Live internet", "Live internet", "Internet en direct", "Live-Internet", "Internet en vivo"),
+    "f1d": ("Elke inhoudelijke vraag wordt direct gecheckt bij nieuws, het web, Wikipedia en wetenschappelijke bronnen.",
+            "Every real question is instantly checked against news, the web, Wikipedia and scientific sources.",
+            "Chaque vraie question est vérifiée aussitôt auprès de l'actualité, du web, de Wikipédia et de sources scientifiques.",
+            "Jede inhaltliche Frage wird sofort mit Nachrichten, Web, Wikipedia und wissenschaftlichen Quellen abgeglichen.",
+            "Cada pregunta de fondo se contrasta al instante con noticias, la web, Wikipedia y fuentes científicas."),
+    "f2t": ("Jouw taal", "Your language", "Votre langue", "Deine Sprache", "Tu idioma"),
+    "f2d": ("NEXUS AI antwoordt natuurlijk in Nederlands, Engels, Frans, Duits of Spaans, zonder letterlijke vertalingen.",
+            "NEXUS AI answers naturally in Dutch, English, French, German or Spanish, without literal translations.",
+            "NEXUS AI répond naturellement en néerlandais, anglais, français, allemand ou espagnol, sans traductions littérales.",
+            "NEXUS AI antwortet natürlich auf Niederländisch, Englisch, Französisch, Deutsch oder Spanisch, ohne wörtliche Übersetzungen.",
+            "NEXUS AI responde con naturalidad en neerlandés, inglés, francés, alemán o español, sin traducciones literales."),
+    "kb_naam": ("Kennisbank", "Knowledge base", "Base de connaissances", "Wissensdatenbank", "Base de conocimiento"),
+    "f3d": ("Laat een onderwerp onderzoeken en bewaar het. NEXUS AI gebruikt het automatisch bij je volgende vragen.",
+            "Have a topic researched and save it. NEXUS AI uses it automatically for your next questions.",
+            "Faites rechercher un sujet et enregistrez-le. NEXUS AI l'utilise automatiquement pour vos prochaines questions.",
+            "Lass ein Thema recherchieren und speichere es. NEXUS AI nutzt es automatisch bei deinen nächsten Fragen.",
+            "Pide que investiguen un tema y guárdalo. NEXUS AI lo usa automáticamente en tus próximas preguntas."),
+    "f4t": ("Drie persoonlijkheden", "Three personalities", "Trois personnalités", "Drei Persönlichkeiten", "Tres personalidades"),
+    "pers_allesweter": ("🧠 Slimme Allesweter", "🧠 Smart All-Rounder", "🧠 Touche-à-tout futé", "🧠 Schlauer Allrounder", "🧠 Sabelotodo"),
+    "pers_programmeur": ("💻 Meester-Programmeur", "💻 Master Programmer", "💻 Maître programmeur", "💻 Meister-Programmierer", "💻 Maestro programador"),
+    "pers_taalleraar": ("🌍 Polyglot Taalleraar", "🌍 Polyglot Language Tutor", "🌍 Professeur polyglotte", "🌍 Polyglotter Sprachlehrer", "🌍 Profesor políglota"),
+    "f4d": ("Allesweter, programmeur of taalleraar: kies met wie je praat.",
+            "All-rounder, programmer or language tutor: choose who you talk to.",
+            "Touche-à-tout, programmeur ou professeur de langues : choisissez votre interlocuteur.",
+            "Allrounder, Programmierer oder Sprachlehrer: Du wählst, mit wem du sprichst.",
+            "Sabelotodo, programador o profesor de idiomas: elige con quién hablas."),
+    "f5t": ("Bronnen bij elk antwoord", "Sources with every answer", "Des sources pour chaque réponse", "Quellen zu jeder Antwort", "Fuentes en cada respuesta"),
+    "f5d": ("Onder elk antwoord staat een uitklapblok met de geraadpleegde bronnen en links.",
+            "Below every answer is an expandable block with the consulted sources and links.",
+            "Sous chaque réponse, un bloc déroulant affiche les sources consultées et leurs liens.",
+            "Unter jeder Antwort findest du einen aufklappbaren Block mit den genutzten Quellen und Links.",
+            "Bajo cada respuesta hay un bloque desplegable con las fuentes consultadas y sus enlaces."),
+    "f6t": ("Valt de AI uit? Geen paniek", "AI down? Don't panic", "L'IA est en panne ? Pas de panique", "KI ausgefallen? Keine Panik", "¿Falla la IA? Sin pánico"),
+    "f6d": ("Is de AI-server even niet bereikbaar, dan toont NEXUS AI direct de gevonden bronnen.",
+            "If the AI server is briefly unreachable, NEXUS AI shows the sources it found right away.",
+            "Si le serveur d'IA est momentanément injoignable, NEXUS AI affiche directement les sources trouvées.",
+            "Ist der KI-Server kurz nicht erreichbar, zeigt NEXUS AI sofort die gefundenen Quellen an.",
+            "Si el servidor de IA no responde un momento, NEXUS AI muestra directamente las fuentes encontradas."),
+    "s1t": ("Je stelt een vraag", "You ask a question", "Vous posez une question", "Du stellst eine Frage", "Haces una pregunta"),
+    "s1d": ("Typ in je eigen taal, of kies een snelstart-knop.", "Type in your own language, or pick a quick-start button.",
+            "Écrivez dans votre langue ou choisissez un bouton de démarrage rapide.", "Tippe in deiner Sprache oder wähle einen Schnellstart-Button.",
+            "Escribe en tu idioma o elige un botón de inicio rápido."),
+    "s2t": ("Vijf bronnen tegelijk", "Five sources at once", "Cinq sources à la fois", "Fünf Quellen gleichzeitig", "Cinco fuentes a la vez"),
+    "s2d": ("Google Nieuws, DuckDuckGo, twee keer Wikipedia en OpenAlex worden parallel doorzocht, plus je eigen kennisbank.",
+            "Google News, DuckDuckGo, Wikipedia twice and OpenAlex are searched in parallel, plus your own knowledge base.",
+            "Google Actualités, DuckDuckGo, Wikipédia (deux fois) et OpenAlex sont interrogés en parallèle, ainsi que votre base de connaissances.",
+            "Google News, DuckDuckGo, Wikipedia (zweimal) und OpenAlex werden parallel durchsucht, dazu deine Wissensdatenbank.",
+            "Google Noticias, DuckDuckGo, Wikipedia (dos veces) y OpenAlex se consultan en paralelo, además de tu base de conocimiento."),
+    "s3t": ("De AI schrijft je antwoord", "The AI writes your answer", "L'IA rédige votre réponse", "Die KI schreibt deine Antwort", "La IA escribe tu respuesta"),
+    "s3d": ("Het taalmodel gebruikt de gevonden informatie en antwoordt in jouw taal, in de stijl van je gekozen persoonlijkheid.",
+            "The language model uses what was found and answers in your language, in the style of your chosen personality.",
+            "Le modèle de langage s'appuie sur les informations trouvées et répond dans votre langue, dans le style de la personnalité choisie.",
+            "Das Sprachmodell nutzt die gefundenen Informationen und antwortet in deiner Sprache im Stil der gewählten Persönlichkeit.",
+            "El modelo de lenguaje usa lo encontrado y responde en tu idioma, con el estilo de la personalidad elegida."),
+    "s4t": ("Jij controleert en bewaart", "You check and save", "Vous vérifiez et enregistrez", "Du prüfst und speicherst", "Compruebas y guardas"),
+    "s4d": ("Open het bronnenblok om alles na te lezen. Wil je een onderwerp houden? Sla het op in je kennisbank.",
+            "Open the sources block to read everything. Want to keep a topic? Save it in your knowledge base.",
+            "Ouvrez le bloc de sources pour tout relire. Un sujet à garder ? Enregistrez-le dans votre base de connaissances.",
+            "Öffne den Quellenblock, um alles nachzulesen. Ein Thema behalten? Speichere es in deiner Wissensdatenbank.",
+            "Abre el bloque de fuentes para leerlo todo. ¿Quieres conservar un tema? Guárdalo en tu base de conocimiento."),
+    "o_titel": ("Over NEXUS AI", "About NEXUS AI", "À propos de NEXUS AI", "Über NEXUS AI", "Sobre NEXUS AI"),
+    "o_sub": ("Antwoorden die je kunt controleren", "Answers you can verify", "Des réponses que vous pouvez vérifier", "Antworten, die du prüfen kannst", "Respuestas que puedes comprobar"),
+    "o_h1": ("Waarom NEXUS AI?", "Why NEXUS AI?", "Pourquoi NEXUS AI ?", "Warum NEXUS AI?", "¿Por qué NEXUS AI?"),
+    "o_t1": ("Een taalmodel op zichzelf kan fouten maken of verouderde kennis hebben. NEXUS AI zoekt daarom eerst live informatie op en laat het model daarmee werken, met links om alles zelf na te lezen.",
+             "A language model on its own can make mistakes or rely on outdated knowledge. NEXUS AI therefore looks up live information first and lets the model work with it, with links so you can read everything yourself.",
+             "Un modèle de langage seul peut se tromper ou s'appuyer sur des connaissances dépassées. NEXUS AI cherche donc d'abord des informations en direct et les confie au modèle, avec des liens pour tout relire vous-même.",
+             "Ein Sprachmodell allein kann Fehler machen oder veraltetes Wissen nutzen. NEXUS AI sucht deshalb zuerst Live-Informationen und lässt das Modell damit arbeiten, mit Links zum Nachlesen.",
+             "Un modelo de lenguaje por sí solo puede equivocarse o usar conocimientos desfasados. Por eso NEXUS AI busca primero información en directo y deja que el modelo trabaje con ella, con enlaces para leerlo todo tú mismo."),
+    "o_h2": ("Wat we doorzoeken", "What we search", "Ce que nous consultons", "Was wir durchsuchen", "Qué consultamos"),
+    "b1d": ("Actuele Nederlandse nieuwskoppen, met uitgever en datum.", "Current Dutch news headlines, with publisher and date.", "Les titres de l'actualité néerlandaise, avec éditeur et date.", "Aktuelle niederländische Schlagzeilen mit Verlag und Datum.", "Titulares de actualidad neerlandeses, con editor y fecha."),
+    "b2d": ("De beste webresultaten met een korte samenvatting.", "The best web results with a short summary.", "Les meilleurs résultats web avec un court résumé.", "Die besten Webergebnisse mit kurzer Zusammenfassung.", "Los mejores resultados web con un breve resumen."),
+    "b3d": ("Achtergrondkennis in het Nederlands uit de inleiding van het beste artikel.", "Background knowledge in Dutch from the intro of the best article.", "Des connaissances de fond en néerlandais, tirées de l'introduction du meilleur article.", "Hintergrundwissen auf Niederländisch aus der Einleitung des besten Artikels.", "Conocimiento de fondo en neerlandés, tomado de la introducción del mejor artículo."),
+    "b4d": ("Internationale kennis uit de Engelse Wikipedia.", "International knowledge from the English Wikipedia.", "Des connaissances internationales issues de Wikipédia en anglais.", "Internationales Wissen aus der englischen Wikipedia.", "Conocimiento internacional de la Wikipedia en inglés."),
+    "b5d": ("Wetenschappelijke artikelen met auteurs en jaartal.", "Scientific articles with authors and year.", "Des articles scientifiques avec auteurs et année.", "Wissenschaftliche Artikel mit Autoren und Jahr.", "Artículos científicos con autores y año."),
+    "b6d": ("Onderwerpen die jij zelf liet onderzoeken en bewaarde.", "Topics you had researched and saved yourself.", "Les sujets que vous avez fait rechercher et enregistrés.", "Themen, die du selbst recherchieren und speichern ließest.", "Temas que tú mismo investigaste y guardaste."),
+    "o_h3": ("Van vraag naar antwoord", "From question to answer", "De la question à la réponse", "Von der Frage zur Antwort", "De la pregunta a la respuesta"),
+    "o_h4": ("Privacy en veiligheid", "Privacy and security", "Confidentialité et sécurité", "Datenschutz und Sicherheit", "Privacidad y seguridad"),
+    "o_t4": ("Eerlijk over wat er met je gegevens gebeurt:", "Honest about what happens to your data:", "En toute transparence sur l'usage de vos données :", "Ehrlich darüber, was mit deinen Daten passiert:", "Con total transparencia sobre lo que pasa con tus datos:"),
+    "p1t": ("Wat wordt verstuurd", "What is sent", "Ce qui est envoyé", "Was gesendet wird", "Qué se envía"),
+    "p1d": ("De kernwoorden van je vraag gaan naar de zoekbronnen; je vraag en korte chatgeschiedenis naar de AI-server van Pollinations. Vul geen wachtwoorden of gevoelige gegevens in.",
+            "The keywords of your question go to the search sources; your question and a short chat history go to the Pollinations AI server. Don't enter passwords or sensitive data.",
+            "Les mots-clés de votre question vont aux sources de recherche ; votre question et un court historique vont au serveur d'IA de Pollinations. Ne saisissez ni mots de passe ni données sensibles.",
+            "Die Stichwörter deiner Frage gehen an die Suchquellen; deine Frage und ein kurzer Chatverlauf an den KI-Server von Pollinations. Gib keine Passwörter oder sensiblen Daten ein.",
+            "Las palabras clave de tu pregunta van a las fuentes de búsqueda; tu pregunta y un breve historial, al servidor de IA de Pollinations. No introduzcas contraseñas ni datos sensibles."),
+    "p2t": ("Je account", "Your account", "Votre compte", "Dein Konto", "Tu cuenta"),
+    "p2d": ("Wachtwoorden worden nooit leesbaar bewaard, maar als PBKDF2-SHA256-hash met een uniek zout.",
+            "Passwords are never stored readably, only as a PBKDF2-SHA256 hash with a unique salt.",
+            "Les mots de passe ne sont jamais stockés en clair, mais sous forme de hash PBKDF2-SHA256 avec un sel unique.",
+            "Passwörter werden nie lesbar gespeichert, sondern als PBKDF2-SHA256-Hash mit eindeutigem Salt.",
+            "Las contraseñas nunca se guardan en claro, solo como hash PBKDF2-SHA256 con una sal única."),
+    "p3t": ("Je gesprekken", "Your conversations", "Vos conversations", "Deine Gespräche", "Tus conversaciones"),
+    "p3d": ("Je chat blijft in je browsersessie. Vernieuw je de pagina of wis je de chat, dan is hij weg.",
+            "Your chat stays in your browser session. Refresh the page or clear the chat and it is gone.",
+            "Votre chat reste dans la session du navigateur. Si vous actualisez la page ou effacez le chat, il disparaît.",
+            "Dein Chat bleibt in der Browsersitzung. Aktualisierst du die Seite oder löschst den Chat, ist er weg.",
+            "Tu chat permanece en la sesión del navegador. Si recargas la página o lo borras, desaparece."),
+    "p4d": ("Ingelogde gebruikers krijgen een eigen kennisbank-bestand; gasten delen één kennisbank.",
+            "Logged-in users get their own knowledge base file; guests share one.",
+            "Les utilisateurs connectés ont leur propre fichier ; les invités en partagent un seul.",
+            "Angemeldete Nutzer erhalten eine eigene Datei; Gäste teilen sich eine.",
+            "Los usuarios con sesión tienen su propio archivo; los invitados comparten uno."),
+    "o_h5": ("Eerlijk over de grenzen", "Honest about the limits", "Franchise sur les limites", "Ehrlich über die Grenzen", "Sinceridad sobre los límites"),
+    "o_t5": ("De AI kan zich vergissen: controleer belangrijke feiten via de bronnen. De gratis AI-server kan traag zijn of tijdelijk niet reageren. Op Streamlit Cloud kunnen accounts en kennisbank na een herstart verdwijnen. Het inlogsysteem is voor persoonlijk gebruik, niet voor gevoelige gegevens.",
+             "The AI can be wrong: verify important facts via the sources. The free AI server can be slow or temporarily unresponsive. On Streamlit Cloud, accounts and knowledge bases may disappear after a restart. The login system is for personal use, not for sensitive data.",
+             "L'IA peut se tromper : vérifiez les faits importants grâce aux sources. Le serveur d'IA gratuit peut être lent ou temporairement indisponible. Sur Streamlit Cloud, comptes et bases de connaissances peuvent disparaître après un redémarrage. La connexion est prévue pour un usage personnel, pas pour des données sensibles.",
+             "Die KI kann sich irren: Prüfe wichtige Fakten über die Quellen. Der kostenlose KI-Server kann langsam sein oder zeitweise nicht antworten. Auf Streamlit Cloud können Konten und Wissensdatenbanken nach einem Neustart verschwinden. Die Anmeldung ist für den persönlichen Gebrauch gedacht, nicht für sensible Daten.",
+             "La IA puede equivocarse: comprueba los datos importantes en las fuentes. El servidor de IA gratuito puede ser lento o no responder temporalmente. En Streamlit Cloud, las cuentas y bases de conocimiento pueden desaparecer tras un reinicio. El inicio de sesión es para uso personal, no para datos sensibles."),
+    "faq_h": ("Veelgestelde vragen", "Frequently asked questions", "Questions fréquentes", "Häufige Fragen", "Preguntas frecuentes"),
+    "q1": ("Kost NEXUS AI geld?", "Does NEXUS AI cost money?", "NEXUS AI est-il payant ?", "Kostet NEXUS AI Geld?", "¿NEXUS AI cuesta dinero?"),
+    "a1": ("De app is gratis. De AI-motor draait op Pollinations: zonder sleutel gebruik je hun gratis server, die beperkingen kan hebben. Met een eigen sleutel van enter.pollinations.ai loopt het doorgaans stabieler; kijk daar voor de actuele voorwaarden.",
+           "The app is free. The AI engine runs on Pollinations: without a key you use their free server, which may have limits. With your own key from enter.pollinations.ai it usually runs more reliably; check there for current terms.",
+           "L'application est gratuite. Le moteur d'IA tourne sur Pollinations : sans clé, vous utilisez leur serveur gratuit, qui peut avoir des limites. Avec votre propre clé d'enter.pollinations.ai, c'est généralement plus stable ; consultez leur site pour les conditions actuelles.",
+           "Die App ist kostenlos. Die KI läuft über Pollinations: Ohne Schlüssel nutzt du deren kostenlosen Server, der Einschränkungen haben kann. Mit eigenem Schlüssel von enter.pollinations.ai läuft es meist stabiler; die aktuellen Bedingungen findest du dort.",
+           "La app es gratuita. El motor de IA funciona con Pollinations: sin clave usas su servidor gratuito, que puede tener límites. Con tu propia clave de enter.pollinations.ai suele ir más estable; consulta allí las condiciones actuales."),
+    "q2": ("Moet ik inloggen om te chatten?", "Do I have to log in to chat?", "Faut-il se connecter pour discuter ?", "Muss ich mich anmelden, um zu chatten?", "¿Tengo que iniciar sesión para chatear?"),
+    "a2": ("Nee, je kunt als gast chatten. Met een account krijg je een eigen kennisbank.", "No, you can chat as a guest. With an account you get your own knowledge base.",
+           "Non, vous pouvez discuter en tant qu'invité. Avec un compte, vous avez votre propre base de connaissances.", "Nein, du kannst als Gast chatten. Mit einem Konto bekommst du eine eigene Wissensdatenbank.",
+           "No, puedes chatear como invitado. Con una cuenta tienes tu propia base de conocimiento."),
+    "q3": ("Waarom zie ik soms een melding over de AI-server?", "Why do I sometimes see a message about the AI server?", "Pourquoi vois-je parfois un message sur le serveur d'IA ?", "Warum sehe ich manchmal eine Meldung zum KI-Server?", "¿Por qué veo a veces un aviso sobre el servidor de IA?"),
+    "a3": ("Dan reageert de gratis AI-server niet. NEXUS AI toont dan de gevonden bronnen. Probeer het later opnieuw of vul een eigen sleutel in de zijbalk in.",
+           "Then the free AI server isn't responding. NEXUS AI shows the sources it found instead. Try again later or enter your own key in the sidebar.",
+           "Le serveur d'IA gratuit ne répond pas. NEXUS AI affiche alors les sources trouvées. Réessayez plus tard ou saisissez votre propre clé dans la barre latérale.",
+           "Dann antwortet der kostenlose KI-Server nicht. NEXUS AI zeigt stattdessen die gefundenen Quellen. Versuche es später erneut oder gib in der Seitenleiste einen eigenen Schlüssel ein.",
+           "Entonces el servidor de IA gratuito no responde. NEXUS AI muestra las fuentes encontradas. Inténtalo más tarde o introduce tu propia clave en la barra lateral."),
+    "q4": ("Welke talen worden ondersteund?", "Which languages are supported?", "Quelles langues sont prises en charge ?", "Welche Sprachen werden unterstützt?", "¿Qué idiomas son compatibles?"),
+    "a4": ("Nederlands, Engels, Frans, Duits en Spaans. Kies je taal rechtsboven; de hele app en de AI schakelen mee.",
+           "Dutch, English, French, German and Spanish. Choose your language at the top right; the whole app and the AI switch with it.",
+           "Néerlandais, anglais, français, allemand et espagnol. Choisissez votre langue en haut à droite ; toute l'app et l'IA suivent.",
+           "Niederländisch, Englisch, Französisch, Deutsch und Spanisch. Wähle deine Sprache oben rechts; die ganze App und die KI wechseln mit.",
+           "Neerlandés, inglés, francés, alemán y español. Elige tu idioma arriba a la derecha; toda la app y la IA cambian con él."),
+    "l_titel": ("Welkom bij NEXUS AI", "Welcome to NEXUS AI", "Bienvenue sur NEXUS AI", "Willkommen bei NEXUS AI", "Bienvenido a NEXUS AI"),
+    "l_sub": ("Log in voor je eigen kennisbank, of ga als gast verder.", "Log in for your own knowledge base, or continue as a guest.",
+              "Connectez-vous pour votre propre base de connaissances, ou continuez en invité.", "Melde dich für deine eigene Wissensdatenbank an oder mach als Gast weiter.",
+              "Inicia sesión para tener tu propia base de conocimiento o continúa como invitado."),
+    "l_ingelogd": ("Je bent ingelogd als {naam}.", "You are logged in as {naam}.", "Vous êtes connecté en tant que {naam}.", "Du bist angemeldet als {naam}.", "Has iniciado sesión como {naam}."),
+    "l_naar_chat": ("🚀 Naar de chat", "🚀 Go to chat", "🚀 Aller au chat", "🚀 Zum Chat", "🚀 Ir al chat"),
+    "tab_in": ("Inloggen", "Log in", "Connexion", "Anmelden", "Iniciar sesión"),
+    "tab_nieuw": ("Account maken", "Sign up", "Créer un compte", "Konto erstellen", "Crear cuenta"),
+    "f_naam": ("Gebruikersnaam", "Username", "Nom d'utilisateur", "Benutzername", "Usuario"),
+    "f_ww": ("Wachtwoord", "Password", "Mot de passe", "Passwort", "Contraseña"),
+    "f_fout": ("Onjuiste gebruikersnaam of wachtwoord.", "Incorrect username or password.", "Nom d'utilisateur ou mot de passe incorrect.", "Benutzername oder Passwort falsch.", "Usuario o contraseña incorrectos."),
+    "f_kies_naam": ("Kies een gebruikersnaam", "Choose a username", "Choisissez un nom d'utilisateur", "Wähle einen Benutzernamen", "Elige un usuario"),
+    "f_kies_ww": ("Kies een wachtwoord (minstens 6 tekens)", "Choose a password (at least 6 characters)", "Choisissez un mot de passe (6 caractères minimum)", "Wähle ein Passwort (mindestens 6 Zeichen)", "Elige una contraseña (mínimo 6 caracteres)"),
+    "f_herhaal": ("Herhaal je wachtwoord", "Repeat your password", "Répétez votre mot de passe", "Passwort wiederholen", "Repite tu contraseña"),
+    "f_ongelijk": ("De wachtwoorden komen niet overeen.", "The passwords don't match.", "Les mots de passe ne correspondent pas.", "Die Passwörter stimmen nicht überein.", "Las contraseñas no coinciden."),
+    "gast": ("Doorgaan als gast", "Continue as guest", "Continuer en tant qu'invité", "Als Gast fortfahren", "Continuar como invitado"),
+    "err_naam": ("Kies een gebruikersnaam van 3 tot 24 tekens (letters, cijfers, _ . -).", "Choose a username of 3 to 24 characters (letters, digits, _ . -).", "Choisissez un nom de 3 à 24 caractères (lettres, chiffres, _ . -).", "Wähle einen Benutzernamen mit 3 bis 24 Zeichen (Buchstaben, Ziffern, _ . -).", "Elige un usuario de 3 a 24 caracteres (letras, números, _ . -)."),
+    "err_ww": ("Je wachtwoord moet minstens 6 tekens hebben.", "Your password must have at least 6 characters.", "Votre mot de passe doit comporter au moins 6 caractères.", "Dein Passwort muss mindestens 6 Zeichen haben.", "Tu contraseña debe tener al menos 6 caracteres."),
+    "err_bezet": ("Deze gebruikersnaam is al in gebruik.", "This username is already taken.", "Ce nom d'utilisateur est déjà pris.", "Dieser Benutzername ist bereits vergeben.", "Este usuario ya está en uso."),
+    "err_opslag": ("Het account kon niet worden opgeslagen.", "The account could not be saved.", "Le compte n'a pas pu être enregistré.", "Das Konto konnte nicht gespeichert werden.", "No se pudo guardar la cuenta."),
+    "chat_hero": ("Stel je vraag in je eigen taal. NEXUS AI zoekt live op het internet, raadpleegt je kennisbank en antwoordt direct.",
+                  "Ask your question in your own language. NEXUS AI searches the internet live, consults your knowledge base and answers right away.",
+                  "Posez votre question dans votre langue. NEXUS AI cherche en direct sur internet, consulte votre base de connaissances et répond aussitôt.",
+                  "Stell deine Frage in deiner Sprache. NEXUS AI sucht live im Internet, befragt deine Wissensdatenbank und antwortet sofort.",
+                  "Haz tu pregunta en tu idioma. NEXUS AI busca en internet en directo, consulta tu base de conocimiento y responde al instante."),
+    "sb_caption": ("Instellingen en geheugen", "Settings and memory", "Réglages et mémoire", "Einstellungen und Gedächtnis", "Ajustes y memoria"),
+    "sb_ingelogd": ("Ingelogd als {naam}", "Logged in as {naam}", "Connecté en tant que {naam}", "Angemeldet als {naam}", "Sesión iniciada como {naam}"),
+    "sb_gast": ("Je chat als gast.", "You are chatting as a guest.", "Vous discutez en tant qu'invité.", "Du chattest als Gast.", "Chateas como invitado."),
+    "sb_pers": ("AI-persoonlijkheid", "AI personality", "Personnalité de l'IA", "KI-Persönlichkeit", "Personalidad de la IA"),
+    "sb_model": ("Model", "Model", "Modèle", "Modell", "Modelo"),
+    "sb_sleutel": ("Eigen sleutel (optioneel)", "Your own key (optional)", "Votre propre clé (facultatif)", "Eigener Schlüssel (optional)", "Tu propia clave (opcional)"),
+    "sb_sleutel_help": ("Zonder sleutel gebruikt NEXUS AI de gratis server. Een sleutel maak je aan op enter.pollinations.ai.", "Without a key NEXUS AI uses the free server. You create a key at enter.pollinations.ai.", "Sans clé, NEXUS AI utilise le serveur gratuit. Vous créez une clé sur enter.pollinations.ai.", "Ohne Schlüssel nutzt NEXUS AI den kostenlosen Server. Einen Schlüssel erstellst du auf enter.pollinations.ai.", "Sin clave, NEXUS AI usa el servidor gratuito. Puedes crear una clave en enter.pollinations.ai."),
+    "sb_geheugen": ("🧠 Permanent geheugen", "🧠 Permanent memory", "🧠 Mémoire permanente", "🧠 Dauerhaftes Gedächtnis", "🧠 Memoria permanente"),
+    "sb_onderwerp": ("Onderwerp om te onderzoeken", "Topic to research", "Sujet à rechercher", "Thema zum Recherchieren", "Tema a investigar"),
+    "sb_ph": ("bijv. Zwarte gaten", "e.g. Black holes", "p. ex. Trous noirs", "z. B. Schwarze Löcher", "p. ej. Agujeros negros"),
+    "sb_opslaan": ("Onderzoek & Sla Op", "Research & Save", "Rechercher et enregistrer", "Recherchieren & speichern", "Investigar y guardar"),
+    "sb_spin": ("Onderzoeken en opslaan...", "Researching and saving...", "Recherche et enregistrement...", "Recherchiere und speichere...", "Investigando y guardando..."),
+    "sb_gelukt": ("'{onderwerp}' is opgeslagen in de kennisbank.", "'{onderwerp}' was saved to the knowledge base.", "« {onderwerp} » a été enregistré dans la base de connaissances.", "„{onderwerp}“ wurde in der Wissensdatenbank gespeichert.", "«{onderwerp}» se guardó en la base de conocimiento."),
+    "sb_mislukt": ("Er kon niets worden gevonden of opgeslagen. Probeer een ander onderwerp.", "Nothing could be found or saved. Try another topic.", "Rien n'a pu être trouvé ou enregistré. Essayez un autre sujet.", "Es konnte nichts gefunden oder gespeichert werden. Versuche ein anderes Thema.", "No se pudo encontrar ni guardar nada. Prueba con otro tema."),
+    "sb_leeg": ("Vul eerst een onderwerp in.", "Enter a topic first.", "Saisissez d'abord un sujet.", "Gib zuerst ein Thema ein.", "Primero escribe un tema."),
+    "sb_lijst": ("📚 Opgeslagen onderwerpen ({n})", "📚 Saved topics ({n})", "📚 Sujets enregistrés ({n})", "📚 Gespeicherte Themen ({n})", "📚 Temas guardados ({n})"),
+    "sb_niets": ("Nog niets opgeslagen.", "Nothing saved yet.", "Rien d'enregistré pour l'instant.", "Noch nichts gespeichert.", "Aún no hay nada guardado."),
+    "sb_wis": ("🗑️ Chatgeschiedenis wissen", "🗑️ Clear chat history", "🗑️ Effacer l'historique", "🗑️ Chatverlauf löschen", "🗑️ Borrar el historial"),
+    "chat_input": ("Vraag het NEXUS AI...", "Ask NEXUS AI...", "Demandez à NEXUS AI...", "Frag NEXUS AI...", "Pregunta a NEXUS AI..."),
+    "spin": ("NEXUS AI zoekt en denkt na...", "NEXUS AI is searching and thinking...", "NEXUS AI cherche et réfléchit...", "NEXUS AI sucht und denkt nach...", "NEXUS AI busca y piensa..."),
+    "bronnen_exp": ("🔎 Geraadpleegde internetbronnen", "🔎 Consulted internet sources", "🔎 Sources internet consultées", "🔎 Genutzte Internetquellen", "🔎 Fuentes de internet consultadas"),
+    "geen_bronnen": ("_Geen bronnen gevonden._", "_No sources found._", "_Aucune source trouvée._", "_Keine Quellen gefunden._", "_No se encontraron fuentes._"),
+    "fb_met": ("⚠️ De AI-server reageert op dit moment niet. Dit zijn de internetbronnen die ik wel heb gevonden:", "⚠️ The AI server isn't responding right now. These are the sources I did find:", "⚠️ Le serveur d'IA ne répond pas pour le moment. Voici les sources que j'ai quand même trouvées :", "⚠️ Der KI-Server antwortet gerade nicht. Diese Quellen habe ich trotzdem gefunden:", "⚠️ El servidor de IA no responde ahora mismo. Estas son las fuentes que sí encontré:"),
+    "fb_zonder": ("⚠️ De AI-server reageert op dit moment niet en er zijn geen bronnen gevonden. Probeer het over een paar seconden opnieuw.", "⚠️ The AI server isn't responding and no sources were found. Please try again in a few seconds.", "⚠️ Le serveur d'IA ne répond pas et aucune source n'a été trouvée. Réessayez dans quelques secondes.", "⚠️ Der KI-Server antwortet nicht und es wurden keine Quellen gefunden. Versuche es in ein paar Sekunden erneut.", "⚠️ El servidor de IA no responde y no se encontraron fuentes. Inténtalo de nuevo en unos segundos."),
+    "q_news_l": ("📰 Laatste Nieuws", "📰 Latest News", "📰 Dernières infos", "📰 Neueste Nachrichten", "📰 Últimas noticias"),
+    "q_news_p": ("Wat is het laatste nieuws van vandaag in Nederland en de wereld?", "What is today's latest news in the Netherlands and the world?", "Quelles sont les dernières actualités du jour aux Pays-Bas et dans le monde ?", "Was sind die neuesten Nachrichten von heute in den Niederlanden und der Welt?", "¿Cuáles son las últimas noticias de hoy en los Países Bajos y en el mundo?"),
+    "q_game_l": ("🐍 Python Game", "🐍 Python Game", "🐍 Jeu Python", "🐍 Python-Spiel", "🐍 Juego Python"),
+    "q_game_p": ("Schrijf een leuke, kleine Python-game (zoals galgje of raad-het-getal) die ik direct in de terminal kan draaien, met korte uitleg.", "Write a fun little Python game (like hangman or guess-the-number) that I can run straight in the terminal, with a short explanation.", "Écris un petit jeu Python amusant (comme le pendu ou devine-le-nombre) que je peux lancer directement dans le terminal, avec une courte explication.", "Schreibe ein kleines, lustiges Python-Spiel (z. B. Galgenraten oder Zahlenraten), das ich direkt im Terminal starten kann, mit kurzer Erklärung.", "Escribe un pequeño juego divertido en Python (como el ahorcado o adivina el número) que pueda ejecutar directamente en la terminal, con una breve explicación."),
+    "q_ruimte_l": ("🚀 Ruimtevaart Feit", "🚀 Space Fact", "🚀 Fait spatial", "🚀 Weltraum-Fakt", "🚀 Dato espacial"),
+    "q_ruimte_p": ("Vertel me een verrassend feit over ruimtevaart, met recente ontwikkelingen.", "Tell me a surprising fact about space travel, with recent developments.", "Dis-moi un fait surprenant sur l'astronautique, avec les évolutions récentes.", "Erzähl mir einen überraschenden Fakt über die Raumfahrt, mit aktuellen Entwicklungen.", "Cuéntame un dato sorprendente sobre la exploración espacial, con novedades recientes."),
+    "q_taal_l": ("🇪🇸 Spaans Leren", "🇪🇸 Learn Spanish", "🇪🇸 Apprendre l'espagnol", "🇪🇸 Spanisch lernen", "🇬🇧 Aprender inglés"),
+    "q_taal_p": ("Leer me de 10 handigste Spaanse zinnen voor op vakantie, met uitspraak en vertaling naar het Nederlands.", "Teach me the 10 most useful Spanish phrases for a holiday, with pronunciation and English translation.", "Apprends-moi les 10 phrases espagnoles les plus utiles en vacances, avec la prononciation et la traduction en français.", "Bring mir die 10 nützlichsten spanischen Sätze für den Urlaub bei, mit Aussprache und deutscher Übersetzung.", "Enséñame las 10 frases en inglés más útiles para viajar, con pronunciación y traducción al español."),
+}
+
+
+def t(sleutel, **kw):
+    """Geeft de tekst in de gekozen taal terug."""
+    i = list(TALEN).index(st.session_state.get("taal", "nl"))
+    tekst = T[sleutel][i]
+    return tekst.format(**kw) if kw else tekst
+
+
+def snelstart():
+    return [(t(f"q_{k}_l"), t(f"q_{k}_p")) for k in ("news", "game", "ruimte", "taal")]
+
+
+@st.cache_resource
+def logo_b64():
+    try:
+        import base64
+        import io
+
+        img = Image.open(LOGO_PAD).convert("RGBA").resize((96, 96))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return base64.b64encode(buf.getvalue()).decode()
+    except Exception:
+        return ""
+
+
+def logo_img():
+    b = logo_b64()
+    return f'<img class="logo" alt="NEXUS AI" src="data:image/png;base64,{b}">' if b else '<span class="bliksem">⚡</span>'
+
 
 STOPWOORDEN = set(
     "de het een en of van voor in op aan met te dat die dit deze is zijn was waren wordt worden ik jij je "
@@ -166,18 +406,9 @@ header[data-testid="stHeader"] { background: transparent; }
 
 /* Chatkaarten */
 div[data-testid="stChatMessage"] {
-  background: var(--glas); border: 1px solid var(--rand); border-radius: 20px;
-  padding: 1rem 1.2rem; margin-bottom: 0.9rem;
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 12px 36px rgba(0,0,0,0.30);
-}
-div[data-testid="stChatMessage"]:has(img[alt="user avatar"]),
-div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
-  border-color: rgba(129,140,248,0.35);
-  background: linear-gradient(135deg, rgba(129,140,248,0.12), rgba(255,255,255,0.04));
-}
-div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
-  border-color: rgba(56,189,248,0.30);
+  background: transparent; border: none; border-radius: 0; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  padding: .6rem 0; margin-bottom: .4rem;
 }
 div[data-testid="stChatMessage"] pre { border-radius: 12px; border: 1px solid var(--rand); }
 
@@ -338,6 +569,9 @@ button[data-baseweb="tab"][aria-selected="true"] { color: #fff; }
 .sectiekop { margin: 2rem 0 .2rem; font-size: 1.7rem; animation: opkomst .7s ease backwards; }
 .sectietekst { color: #b6c2d4; max-width: 46rem; line-height: 1.7; margin: 0 0 .6rem; }
 div[data-testid="stChatMessage"] { animation: opkomst .45s ease backwards; }
+
+.logo { height: 2.2rem; width: 2.2rem; border-radius: 10px; vertical-align: middle; margin-right: .55rem;
+  box-shadow: 0 0 18px rgba(56,189,248,.45); animation: knip 2.6s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -598,7 +832,7 @@ def zoek_kennisbank(vraag, max_items=2):
     scores.sort(key=lambda x: x[0], reverse=True)
     return [
         {
-            "bron": "Kennisbank",
+            "bron": t("kb_naam"),
             "titel": item["onderwerp"],
             "tekst": _kort(item.get("samenvatting", ""), 500),
             "url": (item.get("bronnen") or [""])[0],
@@ -635,11 +869,12 @@ def onderzoek_en_bewaar(onderwerp):
 # AI-engine (Pollinations)
 # ----------------------------------------------------------------------------
 def bouw_berichten(prompt, historie, persoonlijkheid, bronnen):
-    systeem = BASIS_PROMPT.format(datum=datetime.date.today().strftime("%d-%m-%Y"))
+    systeem = BASIS_PROMPT.format(taal=TAALNAMEN[st.session_state.get("taal", "nl")],
+                                  datum=datetime.date.today().strftime("%d-%m-%Y"))
     systeem += "\n\n" + PERSOONLIJKHEDEN[persoonlijkheid]
     if bronnen:
         context = "\n".join(f"[{b['bron']}] {b['titel']}: {b['tekst']}" for b in bronnen)[:4500]
-        systeem += "\n\nActuele informatie uit internetbronnen en kennisbank (kan onvolledig zijn):\n" + context
+        systeem += "\n\nCurrent information from internet sources and the knowledge base (may be incomplete):\n" + context
     berichten = [{"role": "system", "content": systeem}]
     for m in historie[-8:]:
         berichten.append({"role": m["rol"], "content": m["tekst"]})
@@ -675,7 +910,7 @@ def vraag_ai(berichten, model, api_key):
 
 def bronnen_markdown(bronnen):
     if not bronnen:
-        return "_Geen bronnen gevonden._"
+        return t("geen_bronnen")
     groepen = {}
     for b in bronnen:
         groepen.setdefault(b["bron"], []).append(b)
@@ -717,19 +952,19 @@ def _hash(wachtwoord, zout_hex):
 def maak_account(naam, wachtwoord):
     naam = naam.strip().lower()
     if not re.fullmatch(r"[a-z0-9_.-]{3,24}", naam):
-        return False, "Kies een gebruikersnaam van 3 tot 24 tekens (letters, cijfers, _ . -)."
+        return False, t("err_naam")
     if len(wachtwoord) < 6:
-        return False, "Je wachtwoord moet minstens 6 tekens hebben."
+        return False, t("err_ww")
     gebruikers = laad_gebruikers()
     if naam in gebruikers:
-        return False, "Deze gebruikersnaam is al in gebruik."
+        return False, t("err_bezet")
     zout = os.urandom(16).hex()
     gebruikers[naam] = {"zout": zout, "hash": _hash(wachtwoord, zout), "aangemaakt": datetime.date.today().isoformat()}
     try:
         with open(GEBRUIKERS_PAD, "w", encoding="utf-8") as f:
             json.dump(gebruikers, f, indent=2)
     except Exception:
-        return False, "Het account kon niet worden opgeslagen."
+        return False, t("err_opslag")
     return True, naam
 
 
@@ -747,12 +982,14 @@ def log_in(naam):
 
 
 # ----------------------------------------------------------------------------
-# Navigatie
+# Navigatie en taalkeuze
 # ----------------------------------------------------------------------------
 if "pagina" not in st.session_state:
     st.session_state.pagina = "home"
 if "gebruiker" not in st.session_state:
     st.session_state.gebruiker = None
+if "taal" not in st.session_state:
+    st.session_state.taal = "nl"
 
 
 def ga_naar(pagina):
@@ -766,19 +1003,22 @@ def uitloggen():
 
 
 huidig = st.session_state.pagina
-nav = st.columns([3, 1, 1, 1, 1.7])
+nav = st.columns([2.6, 1, 1, 1, 1.9, 1.5])
 with nav[0]:
-    st.markdown('<div class="nav-merk"><span class="bliksem">⚡</span> NEXUS AI</div>', unsafe_allow_html=True)
-for kol, (sleutel, label) in zip(nav[1:4], [("home", "Home"), ("over", "Over ons"), ("chat", "Chat")]):
+    st.markdown(f'<div class="nav-merk">{logo_img()} NEXUS AI</div>', unsafe_allow_html=True)
+for kol, sleutel in zip(nav[1:4], ["home", "over", "chat"]):
     with kol:
-        st.button(label, key=f"nav_{sleutel}", on_click=ga_naar, args=(sleutel,),
+        st.button(t("nav_" + sleutel), key=f"nav_{sleutel}", on_click=ga_naar, args=(sleutel,),
                   type="primary" if huidig == sleutel else "secondary")
 with nav[4]:
     if st.session_state.gebruiker:
-        st.button(f"👤 {st.session_state.gebruiker} · Uitloggen", key="nav_uit", on_click=uitloggen)
+        st.button(f"👤 {st.session_state.gebruiker} · {t('nav_uit')}", key="nav_uit", on_click=uitloggen)
     else:
-        st.button("🔐 Inloggen", key="nav_in", on_click=ga_naar, args=("login",),
+        st.button(t("nav_login"), key="nav_in", on_click=ga_naar, args=("login",),
                   type="primary" if huidig == "login" else "secondary")
+with nav[5]:
+    st.selectbox("🌐", list(TALEN), format_func=lambda c: f"{TALEN[c][0]} {TALEN[c][1]}",
+                 key="taal", label_visibility="collapsed")
 
 
 # ----------------------------------------------------------------------------
@@ -786,15 +1026,15 @@ with nav[4]:
 # ----------------------------------------------------------------------------
 def kaarten(items):
     return '<div class="raster">' + "".join(
-        f'<div class="kaart" style="--i:{i}"><span class="icoon">{ic}</span><h3>{t}</h3><p>{p}</p></div>'
-        for i, (ic, t, p) in enumerate(items)
+        f'<div class="kaart" style="--i:{i}"><span class="icoon">{ic}</span><h3>{ti}</h3><p>{p}</p></div>'
+        for i, (ic, ti, p) in enumerate(items)
     ) + "</div>"
 
 
-def stappen(items):
+def stappen():
     return '<div class="stappen">' + "".join(
-        f'<div class="stap" style="--i:{i}" data-nr="{i + 1}"><h4>{t}</h4><p>{p}</p></div>'
-        for i, (t, p) in enumerate(items)
+        f'<div class="stap" style="--i:{i}" data-nr="{i + 1}"><h4>{t(f"s{i + 1}t")}</h4><p>{t(f"s{i + 1}d")}</p></div>'
+        for i in range(4)
     ) + "</div>"
 
 
@@ -802,136 +1042,101 @@ def kop(titel, tekst=""):
     return f'<h2 class="sectiekop">{titel}</h2>' + (f'<p class="sectietekst">{tekst}</p>' if tekst else "")
 
 
-STAPPEN = [
-    ("Je stelt een vraag", "Typ in gewoon Nederlands, of kies een snelstart-knop."),
-    ("Vijf bronnen tegelijk", "Google Nieuws, DuckDuckGo, twee keer Wikipedia en OpenAlex worden parallel doorzocht, plus je eigen kennisbank."),
-    ("De AI schrijft je antwoord", "Het taalmodel gebruikt de gevonden informatie en schrijft helder Nederlands, in de stijl van je gekozen persoonlijkheid."),
-    ("Jij controleert en bewaart", "Open het bronnenblok om alles na te lezen. Wil je een onderwerp houden? Sla het op in je kennisbank."),
-]
-BRONNEN = ["📰 Google Nieuws", "🦆 DuckDuckGo", "📖 Wikipedia NL", "🌍 Wikipedia EN", "🔬 OpenAlex Wetenschap"]
+BRONNEN = ["📰 Google News", "🦆 DuckDuckGo", "📖 Wikipedia NL", "🌍 Wikipedia EN", "🔬 OpenAlex"]
 
 
 def pagina_home():
     st.markdown(
-        '<div class="hero-card"><div class="hero-inhoud">'
-        '<h1 class="hero-titel">NEXUS AI</h1>'
-        '<div class="wissel"><span>Antwoorden met <b>live nieuws</b></span><span>Hulp bij <b>code en games</b></span>'
-        '<span>Oefen een <b>vreemde taal</b></span><span>Duik in <b>wetenschap</b></span></div>'
-        '<p class="hero-tekst">Een AI-assistent die niet gokt, maar eerst het internet raadpleegt. '
-        'Je krijgt een antwoord in natuurlijk Nederlands, met de bronnen erbij zodat je alles zelf kunt nalezen.</p>'
-        "</div></div>",
+        '<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">NEXUS AI</h1>'
+        '<div class="wissel">' + "".join(f"<span>{t(k)}</span>" for k in ("w1", "w2", "w3", "w4")) + "</div>"
+        f'<p class="hero-tekst">{t("hero_tekst")}</p></div></div>',
         unsafe_allow_html=True,
     )
     c1, c2, c3 = st.columns(3)
-    c1.button("🚀 Start met chatten", key="cta_chat", on_click=ga_naar, args=("chat",), type="primary")
+    c1.button(t("cta_chat"), key="cta_chat", on_click=ga_naar, args=("chat",), type="primary")
     if st.session_state.gebruiker:
-        c2.button("ℹ️ Over ons", key="cta_over", on_click=ga_naar, args=("over",))
+        c2.button(t("cta_over"), key="cta_over", on_click=ga_naar, args=("over",))
     else:
-        c2.button("🔐 Inloggen of account maken", key="cta_login", on_click=ga_naar, args=("login",))
-        c3.button("ℹ️ Over ons", key="cta_over", on_click=ga_naar, args=("over",))
+        c2.button(t("cta_login"), key="cta_login", on_click=ga_naar, args=("login",))
+        c3.button(t("cta_over"), key="cta_over", on_click=ga_naar, args=("over",))
     st.markdown(
         '<div class="stats">'
-        '<div class="stat"><div class="getal t5"></div><small>live bronnen per vraag</small></div>'
-        '<div class="stat"><div class="getal t4"></div><small>AI-modellen om uit te kiezen</small></div>'
-        '<div class="stat"><div class="getal t3"></div><small>persoonlijkheden: allesweter, programmeur, taalleraar</small></div>'
+        f'<div class="stat"><div class="getal t5"></div><small>{t("st1")}</small></div>'
+        f'<div class="stat"><div class="getal t4"></div><small>{t("st2")}</small></div>'
+        f'<div class="stat"><div class="getal t3"></div><small>{t("st3")}</small></div>'
         "</div>"
         '<div class="band"><div class="spoor">'
-        + "".join(f'<span class="chip">{b}</span>' for b in BRONNEN * 4)
+        + "".join(f'<span class="chip">{x}</span>' for x in BRONNEN * 4)
         + "</div></div>"
-        + kop("Alles wat je nodig hebt in één app")
+        + kop(t("h_alles"))
         + kaarten([
-            ("🌐", "Live internet", "Elke inhoudelijke vraag wordt direct gecheckt bij nieuws, het web, Wikipedia en wetenschappelijke bronnen."),
-            ("🇳🇱", "Echt Nederlands", "Natuurlijke zinnen zonder letterlijke vertalingen. Vraag je om een andere taal, dan schakelt NEXUS AI mee."),
-            ("🧠", "Eigen kennisbank", "Laat een onderwerp onderzoeken en bewaar het. NEXUS AI gebruikt het automatisch bij je volgende vragen."),
-            ("🎭", "Drie persoonlijkheden", "Slimme Allesweter, Meester-Programmeur of Polyglot Taalleraar: kies wie je wilt spreken."),
-            ("🔎", "Bronnen bij elk antwoord", "Onder elk antwoord vind je een uitklapblok met de geraadpleegde bronnen en links."),
-            ("🛟", "Valt de AI uit? Geen paniek", "Is de AI-server even niet bereikbaar, dan toont NEXUS AI direct de gevonden bronnen."),
+            ("🌐", t("f1t"), t("f1d")), ("🗣️", t("f2t"), t("f2d")), ("🧠", t("kb_naam"), t("f3d")),
+            ("🎭", t("f4t"), t("f4d")), ("🔎", t("f5t"), t("f5d")), ("🛟", t("f6t"), t("f6d")),
         ])
-        + kop("Zo werkt het")
-        + stappen(STAPPEN),
+        + kop(t("h_zo"))
+        + stappen(),
         unsafe_allow_html=True,
     )
-    st.button("✨ Probeer NEXUS AI nu", key="cta_onder", on_click=ga_naar, args=("chat",), type="primary")
+    st.button(t("cta_onder"), key="cta_onder", on_click=ga_naar, args=("chat",), type="primary")
 
 
 def pagina_over():
     st.markdown(
-        '<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">Over NEXUS AI</h1>'
-        '<p class="hero-tekst">Antwoorden die je kunt controleren, in helder Nederlands.</p></div></div>'
-        + kop("Waarom NEXUS AI?",
-              "Een taalmodel op zichzelf kan fouten maken of verouderde kennis hebben. NEXUS AI zoekt daarom eerst "
-              "live informatie op en laat het model daarmee werken. Zo krijg je geen losse gok, maar een antwoord "
-              "dat is gebaseerd op wat er nu te vinden is, met links om het zelf na te lezen.")
-        + kop("Wat we doorzoeken")
+        f'<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">{t("o_titel")}</h1>'
+        f'<p class="hero-tekst">{t("o_sub")}</p></div></div>'
+        + kop(t("o_h1"), t("o_t1"))
+        + kop(t("o_h2"))
         + kaarten([
-            ("📰", "Google Nieuws", "De actuele Nederlandse nieuwskoppen over je onderwerp, met uitgever en datum."),
-            ("🦆", "DuckDuckGo", "De beste webresultaten met een korte samenvatting per pagina."),
-            ("📖", "Wikipedia NL", "Betrouwbare achtergrondkennis in het Nederlands, uit de inleiding van het beste artikel."),
-            ("🌍", "Wikipedia EN", "Internationale kennis uit de Engelse Wikipedia voor onderwerpen met meer diepgang."),
-            ("🔬", "OpenAlex", "Wetenschappelijke artikelen met auteurs en jaartal, voor als je het echt wilt uitzoeken."),
-            ("🧠", "Jouw kennisbank", "Onderwerpen die jij zelf hebt laten onderzoeken en bewaard."),
+            ("📰", "Google News", t("b1d")), ("🦆", "DuckDuckGo", t("b2d")), ("📖", "Wikipedia NL", t("b3d")),
+            ("🌍", "Wikipedia EN", t("b4d")), ("🔬", "OpenAlex", t("b5d")), ("🧠", t("kb_naam"), t("b6d")),
         ])
-        + kop("Van vraag naar antwoord")
-        + stappen(STAPPEN)
-        + kop("Privacy en veiligheid", "Eerlijk over wat er gebeurt met je gegevens:")
+        + kop(t("o_h3"))
+        + stappen()
+        + kop(t("o_h4"), t("o_t4"))
         + kaarten([
-            ("📤", "Wat wordt verstuurd", "De kernwoorden van je vraag gaan naar de zoekbronnen. Je vraag en korte chatgeschiedenis gaan naar de AI-server van Pollinations. Vul dus geen wachtwoorden of gevoelige gegevens in."),
-            ("🔐", "Je account", "Wachtwoorden worden nooit leesbaar bewaard, maar als PBKDF2-SHA256-hash met een uniek zout per gebruiker."),
-            ("💬", "Je gesprekken", "Je chatgeschiedenis blijft in je browsersessie. Vernieuw je de pagina of wis je de chat, dan is hij weg."),
-            ("📚", "Je kennisbank", "Ingelogde gebruikers krijgen een eigen kennisbank-bestand. Gasten delen één gezamenlijke kennisbank."),
+            ("📤", t("p1t"), t("p1d")), ("🔐", t("p2t"), t("p2d")),
+            ("💬", t("p3t"), t("p3d")), ("📚", t("kb_naam"), t("p4d")),
         ])
-        + kop("Eerlijk over de grenzen",
-              "De AI kan zich vergissen: controleer belangrijke feiten via de bronnen. De gratis AI-server kan soms traag zijn "
-              "of tijdelijk niet reageren. Bij hosting op Streamlit Cloud kunnen bestanden zoals accounts en kennisbank na een herstart "
-              "verdwijnen. Het inlogsysteem is bedoeld voor persoonlijk gebruik en niet voor het bewaren van gevoelige gegevens."),
+        + kop(t("o_h5"), t("o_t5")),
         unsafe_allow_html=True,
     )
-    st.markdown("### Veelgestelde vragen")
-    with st.expander("Kost NEXUS AI geld?"):
-        st.write("De app zelf is gratis. De AI-motor draait op Pollinations: zonder sleutel gebruik je hun gratis server, "
-                 "die beperkingen kan hebben. Met een eigen sleutel van enter.pollinations.ai loopt het doorgaans stabieler; "
-                 "kijk daar voor de actuele voorwaarden.")
-    with st.expander("Moet ik inloggen om te chatten?"):
-        st.write("Nee, je kunt als gast chatten. Met een account krijg je een eigen kennisbank.")
-    with st.expander("Kan NEXUS AI ook andere talen?"):
-        st.write("Ja. Standaard antwoordt NEXUS AI in het Nederlands, maar vraag je om een andere taal of kies je de Polyglot Taalleraar, "
-                 "dan krijg je uitleg in het Nederlands en voorbeelden in de doeltaal.")
-    with st.expander("Waarom staat er soms een foutmelding over de AI-server?"):
-        st.write("Dan reageert de gratis AI-server niet. NEXUS AI laat dan de gevonden bronnen zien, zodat je toch iets aan je vraag hebt. "
-                 "Probeer het later opnieuw of vul een eigen sleutel in de zijbalk in.")
+    st.markdown("### " + t("faq_h"))
+    for i in range(1, 5):
+        with st.expander(t(f"q{i}")):
+            st.write(t(f"a{i}"))
     c1, c2 = st.columns(2)
-    c1.button("🚀 Start met chatten", key="over_chat", on_click=ga_naar, args=("chat",), type="primary")
+    c1.button(t("cta_chat"), key="over_chat", on_click=ga_naar, args=("chat",), type="primary")
     if not st.session_state.gebruiker:
-        c2.button("🔐 Inloggen", key="over_login", on_click=ga_naar, args=("login",))
+        c2.button(t("nav_login"), key="over_login", on_click=ga_naar, args=("login",))
 
 
 def pagina_login():
     if st.session_state.gebruiker:
-        st.success(f"Je bent ingelogd als {st.session_state.gebruiker}.")
-        st.button("🚀 Naar de chat", key="login_chat", on_click=ga_naar, args=("chat",), type="primary")
+        st.success(t("l_ingelogd", naam=st.session_state.gebruiker))
+        st.button(t("l_naar_chat"), key="login_chat", on_click=ga_naar, args=("chat",), type="primary")
         return
     _, midden, _ = st.columns([1, 1.6, 1])
     with midden:
-        st.markdown(kop("Welkom bij NEXUS AI", "Log in voor je eigen kennisbank, of ga als gast verder."), unsafe_allow_html=True)
-        tab_in, tab_nieuw = st.tabs(["Inloggen", "Account maken"])
+        st.markdown(kop(t("l_titel"), t("l_sub")), unsafe_allow_html=True)
+        tab_in, tab_nieuw = st.tabs([t("tab_in"), t("tab_nieuw")])
         with tab_in:
             with st.form("login_form"):
-                naam = st.text_input("Gebruikersnaam")
-                ww = st.text_input("Wachtwoord", type="password")
-                if st.form_submit_button("Inloggen"):
+                naam = st.text_input(t("f_naam"))
+                ww = st.text_input(t("f_ww"), type="password")
+                if st.form_submit_button(t("tab_in")):
                     if controleer_login(naam, ww):
                         log_in(naam.strip().lower())
                         st.rerun()
                     else:
-                        st.error("Onjuiste gebruikersnaam of wachtwoord.")
+                        st.error(t("f_fout"))
         with tab_nieuw:
             with st.form("registreer_form"):
-                nieuwe_naam = st.text_input("Kies een gebruikersnaam")
-                ww1 = st.text_input("Kies een wachtwoord (minstens 6 tekens)", type="password")
-                ww2 = st.text_input("Herhaal je wachtwoord", type="password")
-                if st.form_submit_button("Account maken"):
+                nieuwe_naam = st.text_input(t("f_kies_naam"))
+                ww1 = st.text_input(t("f_kies_ww"), type="password")
+                ww2 = st.text_input(t("f_herhaal"), type="password")
+                if st.form_submit_button(t("tab_nieuw")):
                     if ww1 != ww2:
-                        st.error("De wachtwoorden komen niet overeen.")
+                        st.error(t("f_ongelijk"))
                     else:
                         gelukt, resultaat = maak_account(nieuwe_naam, ww1)
                         if gelukt:
@@ -939,7 +1144,7 @@ def pagina_login():
                             st.rerun()
                         else:
                             st.error(resultaat)
-        st.button("Doorgaan als gast", key="gast", on_click=ga_naar, args=("chat",))
+        st.button(t("gast"), key="gast", on_click=ga_naar, args=("chat",))
 
 
 if huidig == "home":
@@ -959,81 +1164,69 @@ if "berichten" not in st.session_state:
 # Zijbalk
 # ----------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown('<div class="zijbalk-titel">⚡ NEXUS AI</div>', unsafe_allow_html=True)
-    st.caption("Instellingen en geheugen")
+    st.markdown(f'<div class="zijbalk-titel">{logo_img()} NEXUS AI</div>', unsafe_allow_html=True)
+    st.caption(t("sb_caption"))
     if st.session_state.gebruiker:
-        st.success(f"Ingelogd als {st.session_state.gebruiker}")
+        st.success(t("sb_ingelogd", naam=st.session_state.gebruiker))
     else:
-        st.caption("Je chat als gast.")
-        st.button("🔐 Inloggen", key="zijbalk_login", on_click=ga_naar, args=("login",))
+        st.caption(t("sb_gast"))
+        st.button(t("nav_login"), key="zijbalk_login", on_click=ga_naar, args=("login",))
 
-    persoonlijkheid = st.selectbox("AI-persoonlijkheid", list(PERSOONLIJKHEDEN.keys()))
-    model = st.selectbox("Model", MODELLEN)
-    api_key = st.text_input(
-        "Eigen sleutel (optioneel)",
-        type="password",
-        placeholder="sk_...",
-        help="Gratis aan te maken op enter.pollinations.ai. Zonder sleutel gebruikt NEXUS AI de gratis server.",
-    ).strip()
+    persoonlijkheid = st.selectbox(t("sb_pers"), list(PERSOONLIJKHEDEN.keys()),
+                                   format_func=lambda k: t("pers_" + k), key="sel_pers")
+    model = st.selectbox(t("sb_model"), MODELLEN, key="sel_model")
+    api_key = st.text_input(t("sb_sleutel"), type="password", placeholder="sk_...",
+                            help=t("sb_sleutel_help"), key="sel_sleutel").strip()
 
     st.divider()
-    st.markdown("#### 🧠 Permanent geheugen")
-    onderwerp = st.text_input("Onderwerp om te onderzoeken", placeholder="bijv. Zwarte gaten")
-    if st.button("Onderzoek & Sla Op"):
+    st.markdown("#### " + t("sb_geheugen"))
+    onderwerp = st.text_input(t("sb_onderwerp"), placeholder=t("sb_ph"), key="sel_onderwerp")
+    if st.button(t("sb_opslaan")):
         if onderwerp.strip():
-            with st.spinner("Onderzoeken en opslaan..."):
+            with st.spinner(t("sb_spin")):
                 gelukt = onderzoek_en_bewaar(onderwerp)
             if gelukt:
-                st.success(f"'{onderwerp.strip()}' is opgeslagen in de kennisbank.")
+                st.success(t("sb_gelukt", onderwerp=onderwerp.strip()))
             else:
-                st.warning("Er kon niets worden gevonden of opgeslagen. Probeer een ander onderwerp.")
+                st.warning(t("sb_mislukt"))
         else:
-            st.info("Vul eerst een onderwerp in.")
+            st.info(t("sb_leeg"))
 
     kennisbank = laad_kennisbank()
-    with st.expander(f"📚 Opgeslagen onderwerpen ({len(kennisbank)})"):
+    with st.expander(t("sb_lijst", n=len(kennisbank))):
         if not kennisbank:
-            st.caption("Nog niets opgeslagen.")
+            st.caption(t("sb_niets"))
         for item in kennisbank:
             st.markdown(f"**{item.get('onderwerp', '?')}**")
             st.caption(f"{item.get('datum', '')} — {_kort(item.get('samenvatting', ''), 160)}")
 
     st.divider()
-    if st.button("🗑️ Chatgeschiedenis wissen"):
+    if st.button(t("sb_wis")):
         st.session_state.berichten = []
         st.rerun()
 
 # ----------------------------------------------------------------------------
-# Hoofdscherm: welkomstkaart + snelstart
+# Chatscherm: welkomstkaart + snelstart
 # ----------------------------------------------------------------------------
 st.markdown(
-    """
-<div class="hero-card"><div class="hero-inhoud">
-  <h1 class="hero-titel">NEXUS AI</h1>
-  <p class="hero-tekst">Stel je vraag in gewoon Nederlands. NEXUS AI zoekt live op het internet,
-  raadpleegt je eigen kennisbank en antwoordt direct, helemaal gratis.</p>
-  <span class="chip">Google Nieuws</span><span class="chip">DuckDuckGo</span>
-  <span class="chip">Wikipedia NL</span><span class="chip">Wikipedia EN</span>
-  <span class="chip">OpenAlex Wetenschap</span>
-</div></div>
-""",
+    '<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">NEXUS AI</h1>'
+    f'<p class="hero-tekst">{t("chat_hero")}</p>'
+    + "".join(f'<span class="chip">{x}</span>' for x in BRONNEN)
+    + "</div></div>",
     unsafe_allow_html=True,
 )
 
-kolommen = st.columns(4)
-for kolom, (label, vraag) in zip(kolommen, SNELSTART):
+for i, (kolom, (label, vraag)) in enumerate(zip(st.columns(4), snelstart())):
     with kolom:
-        if st.button(label, key=f"snel_{label}"):
+        if st.button(label, key=f"snel_{i}"):
             st.session_state.snelstart = vraag
 
-# ----------------------------------------------------------------------------
-# Chatgeschiedenis tonen
-# ----------------------------------------------------------------------------
+
 def toon_bericht(m):
     with st.chat_message(m["rol"], avatar=AVATARS[m["rol"]]):
         st.markdown(m["tekst"])
         if m["rol"] == "assistant" and m.get("bronnen"):
-            with st.expander("🔎 Geraadpleegde internetbronnen"):
+            with st.expander(t("bronnen_exp")):
                 st.markdown(bronnen_markdown(m["bronnen"]))
 
 
@@ -1043,7 +1236,7 @@ for bericht in st.session_state.berichten:
 # ----------------------------------------------------------------------------
 # Nieuwe vraag verwerken
 # ----------------------------------------------------------------------------
-invoer = st.chat_input("Vraag het NEXUS AI...")
+invoer = st.chat_input(t("chat_input"))
 prompt = invoer or st.session_state.pop("snelstart", None)
 
 if prompt:
@@ -1051,32 +1244,23 @@ if prompt:
     toon_bericht(gebruiker)
 
     with st.chat_message("assistant", avatar=AVATARS["assistant"]):
-        with st.spinner("NEXUS AI zoekt en denkt na..."):
+        with st.spinner(t("spin")):
             bronnen = verzamel_bronnen(prompt) if len(prompt.split()) > 2 else []
             bronnen = zoek_kennisbank(prompt) + bronnen
             historie = list(st.session_state.berichten)
             try:
-                antwoord = vraag_ai(
-                    bouw_berichten(prompt, historie, persoonlijkheid, bronnen), model, api_key
-                )
+                antwoord = vraag_ai(bouw_berichten(prompt, historie, persoonlijkheid, bronnen), model, api_key)
                 nieuw = {"rol": "assistant", "tekst": antwoord, "bronnen": bronnen}
             except Exception:
                 if bronnen:
-                    tekst = (
-                        "⚠️ De AI-server reageert op dit moment niet. "
-                        "Dit zijn de internetbronnen die ik wel heb gevonden:\n\n"
-                        + bronnen_markdown(bronnen)
-                    )
+                    tekst = t("fb_met") + "\n\n" + bronnen_markdown(bronnen)
                 else:
-                    tekst = (
-                        "⚠️ De AI-server reageert op dit moment niet en er zijn geen bronnen gevonden. "
-                        "Probeer het over een paar seconden opnieuw."
-                    )
+                    tekst = t("fb_zonder")
                 nieuw = {"rol": "assistant", "tekst": tekst, "bronnen": []}
 
         st.markdown(nieuw["tekst"])
         if nieuw["bronnen"]:
-            with st.expander("🔎 Geraadpleegde internetbronnen"):
+            with st.expander(t("bronnen_exp")):
                 st.markdown(bronnen_markdown(nieuw["bronnen"]))
 
     st.session_state.berichten.append(gebruiker)
