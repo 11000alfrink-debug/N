@@ -12,7 +12,7 @@ import os
 import random
 import re
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -40,7 +40,32 @@ AVATARS = {"user": "🧑‍💻", "assistant": "⚡"}
 
 POLLINATIONS_GRATIS = "https://text.pollinations.ai/openai"
 POLLINATIONS_MET_SLEUTEL = "https://gen.pollinations.ai/v1/chat/completions"
-MODELLEN = ["openai", "mistral", "deepseek", "qwen-coder"]
+MODELLEN_STANDAARD = ["openai", "mistral", "deepseek", "qwen-coder"]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def laad_modellen(met_sleutel=False):
+    """Haalt de actuele lijst met AI-modellen op bij Pollinations (zonder sleutel: alleen vrij toegankelijke)."""
+    try:
+        r = requests.get("https://text.pollinations.ai/models", headers=HEADERS, timeout=5)
+        r.raise_for_status()
+        namen = []
+        for m in r.json():
+            naam = m.get("name") if isinstance(m, dict) else m
+            tier = m.get("tier") if isinstance(m, dict) else None
+            if not isinstance(naam, str) or not naam or naam in namen:
+                continue
+            if any(x in naam.lower() for x in ("audio", "tts", "image", "whisper")):
+                continue
+            if not met_sleutel and tier not in (None, "anonymous"):
+                continue
+            namen.append(naam)
+        if "openai" in namen:
+            namen.remove("openai")
+            namen.insert(0, "openai")
+        return namen or MODELLEN_STANDAARD
+    except Exception:
+        return MODELLEN_STANDAARD
 
 TALEN = {"nl": ("🇳🇱", "Nederlands"), "en": ("🇬🇧", "English"), "fr": ("🇫🇷", "Français"),
          "de": ("🇩🇪", "Deutsch"), "es": ("🇪🇸", "Español")}
@@ -50,8 +75,14 @@ BASIS_PROMPT = (
     "You are NEXUS AI, a smart and friendly assistant. By default, answer in fluent, natural, error-free {taal} "
     "(never literal translations). If the user clearly writes in another language, reply in that language. "
     "During a language lesson, explain in {taal} and show the phrases in the target language. "
-    "Use Markdown and put code in code blocks. Use the supplied internet sources and knowledge base when relevant, "
-    "name the source, and never invent facts. If something is uncertain, say so honestly. Today is {datum}."
+    "Give thorough, well-structured, detailed answers: start with the direct answer, then explain with headings or "
+    "bullet points, examples and useful context, unless the user asks for a short answer. "
+    "Accuracy comes first: base factual claims on the supplied sources and on what you know for certain. Never guess "
+    "or invent names, numbers, dates, versions or quotes. If the sources do not cover something and you are not sure, "
+    "say so plainly and say what should be checked. Name the source for important facts. "
+    "For questions about AI models and companies, use the supplied AI encyclopedia and the live sources, and mention "
+    "that versions change quickly. Questions about yourself get a short, direct answer. "
+    "Use Markdown and put code in code blocks. Today is {datum}."
 )
 
 PERSOONLIJKHEDEN = {
@@ -262,6 +293,13 @@ T = {
     "sb_lijst": ("📚 Opgeslagen onderwerpen ({n})", "📚 Saved topics ({n})", "📚 Sujets enregistrés ({n})", "📚 Gespeicherte Themen ({n})", "📚 Temas guardados ({n})"),
     "sb_niets": ("Nog niets opgeslagen.", "Nothing saved yet.", "Rien d'enregistré pour l'instant.", "Noch nichts gespeichert.", "Aún no hay nada guardado."),
     "sb_wis": ("🗑️ Chatgeschiedenis wissen", "🗑️ Clear chat history", "🗑️ Effacer l'historique", "🗑️ Chatverlauf löschen", "🗑️ Borrar el historial"),
+    "ai_enc": ("AI-encyclopedie", "AI encyclopedia", "Encyclopédie de l'IA", "KI-Enzyklopädie", "Enciclopedia de IA"),
+    "zelf_antwoord": (
+        "Ik ben **NEXUS AI**, een assistent die eerst het internet raadpleegt voordat hij antwoordt. Ik doorzoek tegelijk Google Nieuws, DuckDuckGo, Wikipedia (NL en EN) en OpenAlex, en gebruik ook je eigen kennisbank. Mijn antwoorden schrijf ik met het taalmodel **{model}** via Pollinations; dat model kun je in de zijbalk wisselen. Ik ben zelf geen taalmodel, maar een app die live zoeken en AI combineert. Ik kan nieuws en feiten opzoeken, code schrijven, je helpen talen te oefenen en onderwerpen voor je onthouden. Ik kan me vergissen, dus controleer belangrijke feiten via de bronnen onder mijn antwoord.",
+        "I'm **NEXUS AI**, an assistant that checks the internet before it answers. I search Google News, DuckDuckGo, Wikipedia (NL and EN) and OpenAlex at the same time, and I also use your own knowledge base. I write my answers with the language model **{model}** via Pollinations; you can switch that model in the sidebar. I'm not a language model myself, but an app that combines live search with AI. I can look up news and facts, write code, help you practise languages and remember topics for you. I can make mistakes, so check important facts with the sources under my answer.",
+        "Je suis **NEXUS AI**, un assistant qui consulte internet avant de répondre. Je cherche en même temps dans Google Actualités, DuckDuckGo, Wikipédia (NL et EN) et OpenAlex, et j'utilise aussi votre base de connaissances. Je rédige mes réponses avec le modèle de langage **{model}** via Pollinations ; vous pouvez en changer dans la barre latérale. Je ne suis pas moi-même un modèle de langage, mais une application qui combine recherche en direct et IA. Je peux chercher des actualités et des faits, écrire du code, vous aider à pratiquer des langues et mémoriser des sujets. Je peux me tromper : vérifiez les faits importants grâce aux sources sous ma réponse.",
+        "Ich bin **NEXUS AI**, ein Assistent, der das Internet prüft, bevor er antwortet. Ich durchsuche gleichzeitig Google News, DuckDuckGo, Wikipedia (NL und EN) und OpenAlex und nutze außerdem deine eigene Wissensdatenbank. Meine Antworten schreibe ich mit dem Sprachmodell **{model}** über Pollinations; das Modell kannst du in der Seitenleiste wechseln. Ich bin selbst kein Sprachmodell, sondern eine App, die Live-Suche und KI kombiniert. Ich kann Nachrichten und Fakten recherchieren, Code schreiben, beim Sprachenlernen helfen und Themen für dich speichern. Ich kann mich irren, prüfe wichtige Fakten daher anhand der Quellen unter meiner Antwort.",
+        "Soy **NEXUS AI**, un asistente que consulta internet antes de responder. Busco a la vez en Google Noticias, DuckDuckGo, Wikipedia (NL y EN) y OpenAlex, y también uso tu base de conocimiento. Redacto mis respuestas con el modelo de lenguaje **{model}** a través de Pollinations; puedes cambiarlo en la barra lateral. Yo no soy un modelo de lenguaje, sino una app que combina búsqueda en directo con IA. Puedo buscar noticias y datos, escribir código, ayudarte a practicar idiomas y recordar temas. Puedo equivocarme, así que comprueba los datos importantes en las fuentes bajo mi respuesta."),
     "chat_input": ("Vraag het NEXUS AI...", "Ask NEXUS AI...", "Demandez à NEXUS AI...", "Frag NEXUS AI...", "Pregunta a NEXUS AI..."),
     "spin": ("NEXUS AI zoekt en denkt na...", "NEXUS AI is searching and thinking...", "NEXUS AI cherche et réfléchit...", "NEXUS AI sucht und denkt nach...", "NEXUS AI busca y piensa..."),
     "bronnen_exp": ("🔎 Geraadpleegde internetbronnen", "🔎 Consulted internet sources", "🔎 Sources internet consultées", "🔎 Genutzte Internetquellen", "🔎 Fuentes de internet consultadas"),
@@ -626,7 +664,7 @@ st.markdown(
 # ----------------------------------------------------------------------------
 # Hulpfuncties
 # ----------------------------------------------------------------------------
-def _get(url, params=None, timeout=8):
+def _get(url, params=None, timeout=5):
     return requests.get(url, params=params, headers=HEADERS, timeout=timeout)
 
 
@@ -678,7 +716,7 @@ def zoek_google_nieuws(q):
 def zoek_duckduckgo(q):
     resultaten = []
     try:
-        r = requests.post("https://html.duckduckgo.com/html/", data={"q": q}, headers=HEADERS, timeout=8)
+        r = requests.post("https://html.duckduckgo.com/html/", data={"q": q}, headers=HEADERS, timeout=5)
         r.raise_for_status()
         titels = re.findall(r'(<a[^>]*class="result__a"[^>]*>)(.*?)</a>', r.text, re.DOTALL)
         snippets = re.findall(r'<a[^>]*class="result__snippet"[^>]*>(.*?)</a>', r.text, re.DOTALL)
@@ -795,8 +833,26 @@ def zoek_openalex(q):
         return []
 
 
+def zoek_huggingface(q):
+    try:
+        r = _get("https://huggingface.co/api/models",
+                 params={"search": q, "sort": "downloads", "direction": -1, "limit": 3})
+        r.raise_for_status()
+        resultaten = []
+        for m in r.json():
+            mid = m.get("id") or m.get("modelId")
+            if not mid:
+                continue
+            tekst = f"{m.get('pipeline_tag') or 'model'}, {m.get('downloads', 0):,} downloads, {m.get('likes', 0)} likes"
+            resultaten.append({"bron": "Hugging Face", "titel": mid, "tekst": tekst, "url": f"https://huggingface.co/{mid}"})
+        return resultaten
+    except Exception:
+        return []
+
+
+@st.cache_data(ttl=600, show_spinner=False)
 def verzamel_bronnen(vraag):
-    """Doorzoekt de 5 bronnen tegelijk."""
+    """Doorzoekt de 5 bronnen tegelijk; wacht maximaal 5 seconden en gebruikt wat er dan is."""
     q = zoekwoorden(vraag)
     taken = [
         lambda: zoek_google_nieuws(q),
@@ -805,15 +861,21 @@ def verzamel_bronnen(vraag):
         lambda: zoek_wikipedia("en", q),
         lambda: zoek_openalex(q),
     ]
-    resultaten = []
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        futures = [pool.submit(t) for t in taken]
-        for f in futures:
+    if ai_gerelateerd(vraag):
+        taken.append(lambda: zoek_huggingface(q))
+    pool = ThreadPoolExecutor(max_workers=6)
+    futures = [pool.submit(taak) for taak in taken]
+    klaar = {}
+    try:
+        for f in as_completed(futures, timeout=5):
             try:
-                resultaten.extend(f.result(timeout=15))
+                klaar[futures.index(f)] = f.result()
             except Exception:
-                continue
-    return resultaten
+                pass
+    except Exception:
+        pass
+    pool.shutdown(wait=False)
+    return [x for i in range(len(futures)) for x in klaar.get(i, [])]
 
 
 # ----------------------------------------------------------------------------
@@ -898,7 +960,7 @@ def bouw_berichten(prompt, historie, persoonlijkheid, bronnen):
                                   datum=datetime.date.today().strftime("%d-%m-%Y"))
     systeem += "\n\n" + PERSOONLIJKHEDEN[persoonlijkheid]
     if bronnen:
-        context = "\n".join(f"[{b['bron']}] {b['titel']}: {b['tekst']}" for b in bronnen)[:4500]
+        context = "\n".join(f"[{b['bron']}] {b['titel']}: {b['tekst']}" for b in bronnen)[:7000]
         systeem += "\n\nCurrent information from internet sources and the knowledge base (may be incomplete):\n" + context
     berichten = [{"role": "system", "content": systeem}]
     for m in historie[-8:]:
@@ -907,22 +969,19 @@ def bouw_berichten(prompt, historie, persoonlijkheid, bronnen):
     return berichten
 
 
-def vraag_ai(berichten, model, api_key):
+def _ai_verbinding(api_key):
     if api_key:
-        url = POLLINATIONS_MET_SLEUTEL
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
-    else:
-        url = POLLINATIONS_GRATIS
-        headers = {"Content-Type": "application/json"}
+        return POLLINATIONS_MET_SLEUTEL, {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    return POLLINATIONS_GRATIS, {"Content-Type": "application/json"}
+
+
+def vraag_ai(berichten, model, api_key):
+    url, headers = _ai_verbinding(api_key)
     fout = None
     for m in dict.fromkeys([model, "openai"]):
         try:
-            r = requests.post(
-                url,
-                headers=headers,
-                json={"model": m, "messages": berichten, "temperature": 0.7},
-                timeout=60,
-            )
+            r = requests.post(url, headers=headers, timeout=60,
+                              json={"model": m, "messages": berichten, "temperature": 0.2})
             r.raise_for_status()
             tekst = r.json()["choices"][0]["message"]["content"]
             if tekst and tekst.strip():
@@ -931,6 +990,115 @@ def vraag_ai(berichten, model, api_key):
         except Exception as e:
             fout = e
     raise RuntimeError(f"AI-server niet bereikbaar: {fout}")
+
+
+def vraag_ai_stream(berichten, model, api_key):
+    """Geeft het antwoord woord voor woord terug zodra het binnenkomt."""
+    url, headers = _ai_verbinding(api_key)
+    for m in dict.fromkeys([model, "openai"]):
+        gestart = False
+        try:
+            with requests.post(url, headers=headers, stream=True, timeout=(5, 60),
+                               json={"model": m, "messages": berichten, "temperature": 0.2, "stream": True}) as r:
+                r.raise_for_status()
+                r.encoding = "utf-8"
+                for regel in r.iter_lines(decode_unicode=True):
+                    if not regel or not regel.startswith("data:"):
+                        continue
+                    data = regel[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    try:
+                        delta = json.loads(data)["choices"][0].get("delta", {}).get("content")
+                    except Exception:
+                        continue
+                    if delta:
+                        gestart = True
+                        yield delta
+                if gestart:
+                    return
+        except Exception:
+            if gestart:
+                return
+    raise RuntimeError("AI-server niet bereikbaar")
+
+
+# ----------------------------------------------------------------------------
+# AI-encyclopedie en vragen over NEXUS AI zelf
+# ----------------------------------------------------------------------------
+AI_KENNIS = [
+    (["chatgpt", "gpt", "openai", "sora", "whisper", "dall"], "OpenAI (USA): makes ChatGPT and the GPT model family; also Sora (text-to-video), Whisper (open-source speech recognition) and DALL·E (image generation). Mostly closed models offered through apps and an API."),
+    (["claude", "anthropic"], "Anthropic (USA): makes the Claude family of assistants and models, with a strong focus on AI safety. Closed models offered through apps and an API."),
+    (["gemini", "gemma", "deepmind", "veo", "alphafold", "alphago", "google"], "Google / Google DeepMind (USA/UK): Gemini multimodal model family (closed), Gemma (smaller open-weights models), Veo (video generation), AlphaFold (protein structure prediction; Demis Hassabis and John Jumper shared the 2024 Nobel Prize in Chemistry for it with David Baker) and AlphaGo (beat Go champion Lee Sedol in 2016)."),
+    (["llama", "meta"], "Meta (USA): the Llama family of open-weights language models, and the Meta AI assistant."),
+    (["mistral", "mixtral", "le chat"], "Mistral AI (France): Mistral and Mixtral models (a mix of open-weight and commercial models) and the Le Chat assistant."),
+    (["deepseek"], "DeepSeek (China): language models with open weights; its R1 reasoning model drew worldwide attention in January 2025."),
+    (["qwen", "alibaba"], "Alibaba Cloud (China): the Qwen model family, many with open weights, including the coding-focused Qwen-Coder."),
+    (["grok", "xai"], "xAI (USA): the Grok chatbot, integrated with the X platform."),
+    (["copilot", "microsoft", "phi"], "Microsoft (USA): the Copilot assistant (built on models from OpenAI and others) and the small Phi language models."),
+    (["perplexity"], "Perplexity (USA): an AI answer engine that searches the web and cites its sources."),
+    (["kimi", "moonshot", "ernie", "baidu", "glm", "zhipu"], "Other Chinese AI labs: Moonshot AI (Kimi assistant), Baidu (ERNIE models and Ernie Bot) and Zhipu AI (GLM models)."),
+    (["cohere", "command r"], "Cohere (Canada): Command language models aimed at business use."),
+    (["stable diffusion", "stability", "midjourney"], "Stability AI (UK): Stable Diffusion, open image-generation models. Midjourney (USA): a closed image generator offered through its own service."),
+    (["hugging face", "huggingface"], "Hugging Face (France/USA): a hub and community platform that hosts a very large number of open models and datasets."),
+    (["falcon", "tii"], "Technology Innovation Institute (UAE): the Falcon family of open-weights language models."),
+    (["nvidia", "nemotron"], "NVIDIA (USA): makes the GPUs and CUDA software that most large AI models are trained on, and also releases its own Nemotron models."),
+    (["ibm", "granite", "watson"], "IBM (USA): Granite open models aimed at business use; earlier known for Watson."),
+    (["apple intelligence", "apple", "siri"], "Apple (USA): Apple Intelligence, AI features built into its devices, plus the Siri voice assistant."),
+    (["amazon", "nova", "bedrock", "alexa"], "Amazon (USA): Nova models, the Bedrock platform for building with many models, and the Alexa voice assistant."),
+    (["yandex", "yandexgpt", "gigachat", "sber"], "Russia: Yandex (YandexGPT) and Sber (GigaChat) build Russian-language assistants and models."),
+    (["naver", "hyperclova"], "Naver (South Korea): HyperCLOVA X language models."),
+    (["databricks", "dbrx"], "Databricks (USA): the open DBRX language model and a data platform for building AI."),
+    (["ai2", "allen institute", "olmo"], "Allen Institute for AI, Ai2 (USA): OLMo, fully open language models with open data and training code."),
+    (["eleutherai", "pythia", "gpt-neo", "gpt-j"], "EleutherAI: a non-profit research collective behind open models such as GPT-Neo, GPT-J and Pythia."),
+    (["runway", "pika", "luma", "kling", "kuaishou"], "AI video generators: Runway (USA), Pika (USA), Luma Dream Machine (USA) and Kling by Kuaishou (China)."),
+    (["elevenlabs", "suno", "udio"], "AI audio: ElevenLabs (realistic synthetic voices), and Suno and Udio (music generation)."),
+    (["cursor", "anysphere", "replit", "tabnine"], "AI coding tools: Cursor by Anysphere (AI code editor), Replit (online coding with AI) and Tabnine (code completion)."),
+    (["deepl"], "DeepL (Germany): AI-powered translation service."),
+    (["waymo", "tesla", "autopilot"], "Self-driving: Waymo (Alphabet) operates robotaxi services; Tesla offers Autopilot and Full Self-Driving driver-assistance software."),
+    (["pollinations"], "Pollinations: an open-source platform that gives access to several AI models through one API; it is the engine NEXUS AI uses."),
+]
+AI_ALGEMEEN = re.compile(
+    r"\b(ai|ia|ki|llm|llms|chatbot|chatbots)\b|artificial intelligence|kunstmatige intelligentie|intelligence artificielle|"
+    r"k\u00fcnstliche intelligenz|inteligencia artificial|taalmodel|language model|sprachmodell|mod\u00e8le de langage|modelo de lenguaje"
+)
+
+
+def ai_kennis(vraag):
+    """Levert encyclopedie-informatie over AI-modellen en -bedrijven die bij de vraag passen."""
+    v = vraag.lower()
+    alles = bool(AI_ALGEMEEN.search(v))
+    gevonden = [
+        tekst for sleutels, tekst in AI_KENNIS
+        if alles or any(re.search(r"\b" + re.escape(k) + r"\b", v) for k in sleutels)
+    ]
+    if gevonden:
+        gevonden.append("Version numbers and releases change quickly; rely on the live sources for the newest versions.")
+    return [{"bron": t("ai_enc"), "titel": t("ai_enc"), "tekst": x, "url": ""} for x in gevonden]
+
+
+AI_NAMEN = ["chatgpt", "gpt", "claude", "gemini", "llama", "mistral", "deepseek", "qwen", "grok", "copilot",
+            "openai", "anthropic", "midjourney", "stable diffusion", "hugging face", "huggingface"]
+
+
+def ai_gerelateerd(vraag):
+    v = vraag.lower()
+    return bool(AI_ALGEMEEN.search(v)) or any(re.search(r"\b" + re.escape(k) + r"\b", v) for k in AI_NAMEN)
+
+
+ZELFVRAGEN = re.compile(
+    r"wie ben (je|jij|u)\b|wat ben (je|jij|u)\b|wat kun(t)? (je|jij|u)\b|wat kan (je|jij)\b|wie heeft (je|jou) gemaakt|"
+    r"hoe heet (je|jij)|welk model ben|welke ai ben|"
+    r"who are you|what are you|what can you do|who (made|created|built) you|what is your name|what model are you|which model are you|"
+    r"qui (es|êtes)[- ](tu|vous)|qu.es-tu|que peux-tu faire|qui t.a (créé|cree)|comment t.appelles-tu|"
+    r"wer bist du|wer sind sie|was bist du|was kannst du|wer hat dich|wie hei\u00dft du|welches modell bist du|"
+    r"qui\u00e9n eres|quien eres|qu\u00e9 eres|que eres|qu\u00e9 puedes hacer|que puedes hacer|qui\u00e9n te cre|quien te cre|c\u00f3mo te llamas"
+)
+
+
+def is_zelfvraag(prompt):
+    p = prompt.lower().strip()
+    return len(p.split()) <= 9 and bool(ZELFVRAGEN.search(p))
 
 
 def bronnen_markdown(bronnen):
@@ -1084,10 +1252,13 @@ def pagina_home():
     else:
         c2.button(t("cta_login"), key="cta_login", on_click=ga_naar, args=("login",))
         c3.button(t("cta_over"), key="cta_over", on_click=ga_naar, args=("over",))
+    n_modellen = len(laad_modellen(False))
     st.markdown(
+        f"<style>.tm{{--n:{n_modellen}}} .tm::before{{animation-name:telmodel}} "
+        f"@keyframes telmodel{{from{{--n:0}}to{{--n:{n_modellen}}}}}</style>"
         '<div class="stats">'
         f'<div class="stat"><div class="getal t5"></div><small>{t("st1")}</small></div>'
-        f'<div class="stat"><div class="getal t4"></div><small>{t("st2")}</small></div>'
+        f'<div class="stat"><div class="getal tm"></div><small>{t("st2")}</small></div>'
         f'<div class="stat"><div class="getal t3"></div><small>{t("st3")}</small></div>'
         "</div>"
         '<div class="band"><div class="spoor">'
@@ -1199,7 +1370,8 @@ with st.sidebar:
 
     persoonlijkheid = st.selectbox(t("sb_pers"), list(PERSOONLIJKHEDEN.keys()),
                                    format_func=lambda k: t("pers_" + k), key="sel_pers")
-    model = st.selectbox(t("sb_model"), MODELLEN, key="sel_model")
+    modellen = laad_modellen(bool(st.session_state.get("sel_sleutel", "").strip()))
+    model = st.selectbox(t("sb_model"), modellen, key="sel_model")
     api_key = st.text_input(t("sb_sleutel"), type="password", placeholder="sk_...",
                             help=t("sb_sleutel_help"), key="sel_sleutel").strip()
 
@@ -1269,24 +1441,37 @@ if prompt:
     toon_bericht(gebruiker)
 
     with st.chat_message("assistant", avatar=AVATARS["assistant"]):
-        with st.spinner(t("spin")):
-            bronnen = verzamel_bronnen(prompt) if len(prompt.split()) > 2 else []
-            bronnen = zoek_kennisbank(prompt) + bronnen
-            historie = list(st.session_state.berichten)
+        nieuw = None
+        if is_zelfvraag(prompt):
+            tekst = t("zelf_antwoord", model=model)
+            st.markdown(tekst)
+            nieuw = {"rol": "assistant", "tekst": tekst, "bronnen": []}
+        else:
+            with st.spinner(t("spin")):
+                bronnen = ai_kennis(prompt) + zoek_kennisbank(prompt)
+                if len(prompt.split()) > 2:
+                    bronnen += verzamel_bronnen(prompt)
+                berichten = bouw_berichten(prompt, list(st.session_state.berichten), persoonlijkheid, bronnen)
+            antwoord = None
             try:
-                antwoord = vraag_ai(bouw_berichten(prompt, historie, persoonlijkheid, bronnen), model, api_key)
-                nieuw = {"rol": "assistant", "tekst": antwoord, "bronnen": bronnen}
+                antwoord = st.write_stream(vraag_ai_stream(berichten, model, api_key))
             except Exception:
+                antwoord = None
+            if not antwoord or not str(antwoord).strip():
+                try:
+                    antwoord = vraag_ai(berichten, model, api_key)
+                    st.markdown(antwoord)
+                except Exception:
+                    antwoord = None
+            if antwoord:
+                nieuw = {"rol": "assistant", "tekst": antwoord, "bronnen": bronnen}
                 if bronnen:
-                    tekst = t("fb_met") + "\n\n" + bronnen_markdown(bronnen)
-                else:
-                    tekst = t("fb_zonder")
+                    with st.expander(t("bronnen_exp")):
+                        st.markdown(bronnen_markdown(bronnen))
+            else:
+                tekst = (t("fb_met") + "\n\n" + bronnen_markdown(bronnen)) if bronnen else t("fb_zonder")
+                st.markdown(tekst)
                 nieuw = {"rol": "assistant", "tekst": tekst, "bronnen": []}
-
-        st.markdown(nieuw["tekst"])
-        if nieuw["bronnen"]:
-            with st.expander(t("bronnen_exp")):
-                st.markdown(bronnen_markdown(nieuw["bronnen"]))
 
     st.session_state.berichten.append(gebruiker)
     st.session_state.berichten.append(nieuw)
