@@ -1,3 +1,4 @@
+
 import ssl
 
 # Voorkomt SSL-fouten op macOS en Linux bij HTTPS-verzoeken
@@ -37,7 +38,7 @@ HEADERS = {
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36 NEXUS-AI"
 }
 # Vul hier je eigen gegevens in. Ze verschijnen op de privacypagina (verplicht voor een openbare dienst).
-EXPLOITANT_NAAM = ""      # naam van jou of je bedrijf
+EXPLOITANT_NAAM = "Zestra Studios"   # naam van jou of je bedrijf
 EXPLOITANT_ADRES = ""     # postadres
 KVK_NUMMER = ""           # alleen invullen als je een bedrijf hebt
 CONTACT_EMAIL = ""        # e-mailadres voor vragen en privacyverzoeken
@@ -121,7 +122,7 @@ TALEN = {"nl": "Nederlands", "en": "English", "fr": "Français", "de": "Deutsch"
 TAALNAMEN = {"nl": "Dutch", "en": "English", "fr": "French", "de": "German", "es": "Spanish"}
 
 BASIS_PROMPT = (
-    "You are NEXUS AI, a smart and friendly assistant. By default, answer in fluent, natural, error-free {taal} "
+    "You are NEXUS AI, a smart and friendly assistant created by Zestra Studios. If asked who made you, say that Zestra Studios created NEXUS AI and that it answers with a third-party language model; never present yourself as ChatGPT or as a product of OpenAI or any other AI lab, and never deny that a third-party model is used. By default, answer in fluent, natural, error-free {taal} "
     "(never literal translations). If the user clearly writes in another language, reply in that language. "
     "During a language lesson, explain in {taal} and show the phrases in the target language. "
     "Give thorough, well-structured, detailed answers: start with the direct answer, then explain with headings or "
@@ -346,11 +347,11 @@ T = {
     "sb_wis": ("Chatgeschiedenis wissen", "Clear chat history", "Effacer l'historique", "Chatverlauf löschen", "Borrar el historial"),
     "ai_enc": ("AI-encyclopedie", "AI encyclopedia", "Encyclopédie de l'IA", "KI-Enzyklopädie", "Enciclopedia de IA"),
     "zelf_antwoord": (
-        "Ik ben **NEXUS AI**, een assistent die eerst het internet raadpleegt voordat hij antwoordt. Ik doorzoek tegelijk Google Nieuws, DuckDuckGo, Wikipedia (NL en EN) en OpenAlex, en gebruik ook je eigen kennisbank. Mijn antwoorden schrijf ik met het taalmodel **{model}** via Pollinations; dat model kun je in de zijbalk wisselen. Ik ben zelf geen taalmodel, maar een app die live zoeken en AI combineert. Ik kan nieuws en feiten opzoeken, code schrijven, je helpen talen te oefenen en onderwerpen voor je onthouden. Ik kan me vergissen, dus controleer belangrijke feiten via de bronnen onder mijn antwoord.",
-        "I'm **NEXUS AI**, an assistant that checks the internet before it answers. I search Google News, DuckDuckGo, Wikipedia (NL and EN) and OpenAlex at the same time, and I also use your own knowledge base. I write my answers with the language model **{model}** via Pollinations; you can switch that model in the sidebar. I'm not a language model myself, but an app that combines live search with AI. I can look up news and facts, write code, help you practise languages and remember topics for you. I can make mistakes, so check important facts with the sources under my answer.",
-        "Je suis **NEXUS AI**, un assistant qui consulte internet avant de répondre. Je cherche en même temps dans Google Actualités, DuckDuckGo, Wikipédia (NL et EN) et OpenAlex, et j'utilise aussi votre base de connaissances. Je rédige mes réponses avec le modèle de langage **{model}** via Pollinations ; vous pouvez en changer dans la barre latérale. Je ne suis pas moi-même un modèle de langage, mais une application qui combine recherche en direct et IA. Je peux chercher des actualités et des faits, écrire du code, vous aider à pratiquer des langues et mémoriser des sujets. Je peux me tromper : vérifiez les faits importants grâce aux sources sous ma réponse.",
-        "Ich bin **NEXUS AI**, ein Assistent, der das Internet prüft, bevor er antwortet. Ich durchsuche gleichzeitig Google News, DuckDuckGo, Wikipedia (NL und EN) und OpenAlex und nutze außerdem deine eigene Wissensdatenbank. Meine Antworten schreibe ich mit dem Sprachmodell **{model}** über Pollinations; das Modell kannst du in der Seitenleiste wechseln. Ich bin selbst kein Sprachmodell, sondern eine App, die Live-Suche und KI kombiniert. Ich kann Nachrichten und Fakten recherchieren, Code schreiben, beim Sprachenlernen helfen und Themen für dich speichern. Ich kann mich irren, prüfe wichtige Fakten daher anhand der Quellen unter meiner Antwort.",
-        "Soy **NEXUS AI**, un asistente que consulta internet antes de responder. Busco a la vez en Google Noticias, DuckDuckGo, Wikipedia (NL y EN) y OpenAlex, y también uso tu base de conocimiento. Redacto mis respuestas con el modelo de lenguaje **{model}** a través de Pollinations; puedes cambiarlo en la barra lateral. Yo no soy un modelo de lenguaje, sino una app que combina búsqueda en directo con IA. Puedo buscar noticias y datos, escribir código, ayudarte a practicar idiomas y recordar temas. Puedo equivocarme, así que comprueba los datos importantes en las fuentes bajo mi respuesta."),
+        "Ik ben **NEXUS AI**, gemaakt door **Zestra Studios**: een assistent die eerst het internet raadpleegt voordat hij antwoordt. Ik doorzoek tegelijk Google Nieuws, DuckDuckGo, Wikipedia (NL en EN) en OpenAlex, en gebruik ook je eigen kennisbank. Mijn antwoorden schrijf ik met het taalmodel **{model}** via Pollinations; dat model kun je in de zijbalk wisselen. Ik ben zelf geen taalmodel, maar een app die live zoeken en AI combineert. Ik kan nieuws en feiten opzoeken, code schrijven, je helpen talen te oefenen en onderwerpen voor je onthouden. Ik kan me vergissen, dus controleer belangrijke feiten via de bronnen onder mijn antwoord.",
+        "I'm **NEXUS AI**, made by **Zestra Studios**: an assistant that checks the internet before it answers. I search Google News, DuckDuckGo, Wikipedia (NL and EN) and OpenAlex at the same time, and I also use your own knowledge base. I write my answers with the language model **{model}** via Pollinations; you can switch that model in the sidebar. I'm not a language model myself, but an app that combines live search with AI. I can look up news and facts, write code, help you practise languages and remember topics for you. I can make mistakes, so check important facts with the sources under my answer.",
+        "Je suis **NEXUS AI**, créé par **Zestra Studios** : un assistant qui consulte internet avant de répondre. Je cherche en même temps dans Google Actualités, DuckDuckGo, Wikipédia (NL et EN) et OpenAlex, et j'utilise aussi votre base de connaissances. Je rédige mes réponses avec le modèle de langage **{model}** via Pollinations ; vous pouvez en changer dans la barre latérale. Je ne suis pas moi-même un modèle de langage, mais une application qui combine recherche en direct et IA. Je peux chercher des actualités et des faits, écrire du code, vous aider à pratiquer des langues et mémoriser des sujets. Je peux me tromper : vérifiez les faits importants grâce aux sources sous ma réponse.",
+        "Ich bin **NEXUS AI**, entwickelt von **Zestra Studios**: ein Assistent, der das Internet prüft, bevor er antwortet. Ich durchsuche gleichzeitig Google News, DuckDuckGo, Wikipedia (NL und EN) und OpenAlex und nutze außerdem deine eigene Wissensdatenbank. Meine Antworten schreibe ich mit dem Sprachmodell **{model}** über Pollinations; das Modell kannst du in der Seitenleiste wechseln. Ich bin selbst kein Sprachmodell, sondern eine App, die Live-Suche und KI kombiniert. Ich kann Nachrichten und Fakten recherchieren, Code schreiben, beim Sprachenlernen helfen und Themen für dich speichern. Ich kann mich irren, prüfe wichtige Fakten daher anhand der Quellen unter meiner Antwort.",
+        "Soy **NEXUS AI**, creado por **Zestra Studios**: un asistente que consulta internet antes de responder. Busco a la vez en Google Noticias, DuckDuckGo, Wikipedia (NL y EN) y OpenAlex, y también uso tu base de conocimiento. Redacto mis respuestas con el modelo de lenguaje **{model}** a través de Pollinations; puedes cambiarlo en la barra lateral. Yo no soy un modelo de lenguaje, sino una app que combina búsqueda en directo con IA. Puedo buscar noticias y datos, escribir código, ayudarte a practicar idiomas y recordar temas. Puedo equivocarme, así que comprueba los datos importantes en las fuentes bajo mi respuesta."),
     "st4": ("openbare AI-modellen op Hugging Face, doorzoekbaar bij AI-vragen", "public AI models on Hugging Face, searchable for AI questions", "modèles d'IA publics sur Hugging Face, consultables pour les questions sur l'IA", "öffentliche KI-Modelle auf Hugging Face, bei KI-Fragen durchsuchbar", "modelos de IA públicos en Hugging Face, consultables en preguntas sobre IA"),
     "voet_privacy": ("Privacyverklaring", "Privacy policy", "Politique de confidentialité", "Datenschutzerklärung", "Política de privacidad"),
     "voet_terms": ("Gebruiksvoorwaarden", "Terms of use", "Conditions d'utilisation", "Nutzungsbedingungen", "Condiciones de uso"),
@@ -384,6 +385,13 @@ T = {
     "pro_pdf_mis": ("PDF lezen is niet beschikbaar: voeg pypdf toe aan requirements.txt.", "Reading PDFs is unavailable: add pypdf to requirements.txt.", "La lecture des PDF est indisponible : ajoutez pypdf à requirements.txt.", "PDF-Lesen ist nicht verfügbar: füge pypdf zu requirements.txt hinzu.", "La lectura de PDF no está disponible: añade pypdf a requirements.txt."),
     "img_standaard": ("Beschrijf deze afbeelding en leg uit wat erop te zien is.", "Describe this image and explain what it shows.", "Décris cette image et explique ce qu'elle montre.", "Beschreibe dieses Bild und erkläre, was darauf zu sehen ist.", "Describe esta imagen y explica qué se ve en ella."),
     "img_tip": ("Tip: voeg met de knop in de chatbalk een afbeelding toe.", "Tip: add an image with the button in the chat bar.", "Astuce : ajoutez une image avec le bouton de la barre de discussion.", "Tipp: Füge über die Schaltfläche in der Chatleiste ein Bild hinzu.", "Consejo: añade una imagen con el botón de la barra de chat."),
+    "van_zestra": ("Een product van Zestra Studios", "A product by Zestra Studios", "Un produit de Zestra Studios", "Ein Produkt von Zestra Studios", "Un producto de Zestra Studios"),
+    "o_h0": ("Wie maakt NEXUS AI?", "Who makes NEXUS AI?", "Qui est derrière NEXUS AI ?", "Wer steckt hinter NEXUS AI?", "¿Quién hace NEXUS AI?"),
+    "o_t0": ("NEXUS AI is ontwikkeld en wordt beheerd door Zestra Studios. De app, het ontwerp en de manier waarop de bronnen worden gecombineerd zijn van Zestra Studios. De antwoorden schrijft een taalmodel van een externe partij, dat je in de zijbalk kunt kiezen.",
+             "NEXUS AI is developed and operated by Zestra Studios. The app, its design and the way sources are combined are by Zestra Studios. The answers are written by a language model from a third party, which you can choose in the sidebar.",
+             "NEXUS AI est développé et exploité par Zestra Studios. L'application, son design et la manière de combiner les sources sont l'œuvre de Zestra Studios. Les réponses sont rédigées par un modèle de langage d'un tiers, que vous pouvez choisir dans la barre latérale.",
+             "NEXUS AI wird von Zestra Studios entwickelt und betrieben. Die App, ihr Design und die Kombination der Quellen stammen von Zestra Studios. Die Antworten schreibt ein Sprachmodell eines Drittanbieters, das du in der Seitenleiste auswählen kannst.",
+             "NEXUS AI es desarrollado y gestionado por Zestra Studios. La app, su diseño y la forma de combinar las fuentes son de Zestra Studios. Las respuestas las escribe un modelo de lenguaje de un tercero, que puedes elegir en la barra lateral."),
     "chat_input": ("Vraag het NEXUS AI...", "Ask NEXUS AI...", "Demandez à NEXUS AI...", "Frag NEXUS AI...", "Pregunta a NEXUS AI..."),
     "spin": ("NEXUS AI zoekt en denkt na...", "NEXUS AI is searching and thinking...", "NEXUS AI cherche et réfléchit...", "NEXUS AI sucht und denkt nach...", "NEXUS AI busca y piensa..."),
     "bronnen_exp": ("Geraadpleegde internetbronnen", "Consulted internet sources", "Sources internet consultées", "Genutzte Internetquellen", "Fuentes de internet consultadas"),
@@ -793,6 +801,8 @@ div[data-testid="stChatMessage"] { gap: .9rem; }
 .denken span:nth-child(2) { animation-delay: .15s; }
 .denken span:nth-child(3) { animation-delay: .30s; }
 @keyframes golf { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-9px); opacity: 1; } }
+
+.hero-merk { margin-top: .35rem; color: var(--dim); font-size: .95rem; font-weight: 500; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -1469,6 +1479,7 @@ BRONNEN = ["Google News", "DuckDuckGo", "Wikipedia NL", "Wikipedia EN", "OpenAle
 def pagina_home():
     st.markdown(
         '<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">NEXUS AI</h1>'
+        f'<div class="hero-merk">{t("van_zestra")}</div>'
         '<div class="wissel">' + "".join(f"<span>{t(k)}</span>" for k in ("w1", "w2", "w3", "w4")) + "</div>"
         f'<p class="hero-tekst">{t("hero_tekst")}</p></div></div>',
         unsafe_allow_html=True,
@@ -1509,6 +1520,7 @@ def pagina_over():
     st.markdown(
         f'<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel">{t("o_titel")}</h1>'
         f'<p class="hero-tekst">{t("o_sub")}</p></div></div>'
+        + kop(t("o_h0"), t("o_t0"))
         + kop(t("o_h1"), t("o_t1"))
         + kop(t("o_h2"))
         + kaarten([
@@ -1618,6 +1630,7 @@ def voet():
     c1, c2, _ = st.columns([1.2, 1.2, 3])
     c1.button(t("voet_privacy"), key="vt_privacy", on_click=ga_naar, args=("privacy",))
     c2.button(t("voet_terms"), key="vt_terms", on_click=ga_naar, args=("voorwaarden",))
+    st.caption(f"© {datetime.date.today().year} Zestra Studios")
 
 
 def pagina_juridisch(soort):
