@@ -723,13 +723,14 @@ div[data-baseweb="select"] > div:hover { border-color: #38bdf8 !important; }
 div[data-baseweb="select"] * { color: #f8fafc !important; -webkit-text-fill-color: #f8fafc !important; }
 div[data-baseweb="select"] svg { fill: #cbd5e1 !important; }
 
-/* Chatinvoer: donker glas */
-div[data-testid="stChatInput"], div[data-testid="stChatInput"] > div { background: #0f172a !important; border-radius: 18px; }
-div[data-testid="stChatInput"] { border: 1px solid rgba(56,189,248,.55); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+/* Chatinvoer: wit met donkere tekst */
+div[data-testid="stChatInput"], div[data-testid="stChatInput"] > div { background: #ffffff !important; border-radius: 18px; }
+div[data-testid="stChatInput"] { border: 1px solid rgba(56,189,248,.7); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 div[data-testid="stChatInput"]:focus-within { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,.28); }
-div[data-testid="stChatInput"] textarea { background: transparent !important; color: #f8fafc !important; -webkit-text-fill-color: #f8fafc !important; caret-color: #38bdf8; }
-div[data-testid="stChatInput"] textarea::placeholder { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important; opacity: 1; }
-[data-testid="stChatInputSubmitButton"] { color: #38bdf8 !important; background: transparent !important; }
+div[data-testid="stChatInput"] textarea { background: transparent !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; caret-color: #0284c7; }
+div[data-testid="stChatInput"] p, div[data-testid="stChatInput"] span { color: #0f172a; }
+div[data-testid="stChatInput"] textarea::placeholder { color: #64748b !important; -webkit-text-fill-color: #64748b !important; opacity: 1; }
+[data-testid="stChatInputSubmitButton"] { color: #0284c7 !important; background: transparent !important; }
 [data-testid="stBottom"], [data-testid="stBottom"] > div, [data-testid="stBottomBlockContainer"] { background: transparent !important; }
 .block-container { padding-bottom: 7rem; }
 
@@ -767,7 +768,7 @@ div[data-testid="stChatMessage"] pre, [data-testid="stMarkdownContainer"] pre { 
 [data-testid="stMarkdownContainer"] blockquote { border-left: 3px solid #38bdf8; background: rgba(56,189,248,.07); color: #cbd5e1;
   margin: .6rem 0; padding: .5rem 1rem; border-radius: 0 10px 10px 0; }
 [data-testid="stMarkdownContainer"] strong { color: #f8fafc; }
-[data-testid="stChatInput"] button { color: #38bdf8 !important; background: transparent !important; }
+[data-testid="stChatInput"] button { color: #0284c7 !important; background: transparent !important; }
 
 /* Rustiger en netter */
 .o1 { opacity: .16; } .o2 { opacity: .18; } .o3 { opacity: .10; } .aurora { opacity: .6; }
@@ -784,6 +785,14 @@ div[data-testid="stChatMessage"] { gap: .9rem; }
 [data-testid="stDeployButton"], [data-testid="stAppDeployButton"], [data-testid="stMainMenu"] { display: none; }
 * { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.35) transparent; }
 ::selection { background: rgba(56,189,248,.35); color: #ffffff; }
+
+/* Denk-indicator: drie golvende puntjes */
+.denken { display: flex; align-items: center; gap: 7px; height: 28px; padding: 4px 2px; }
+.denken span { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #818cf8);
+  animation: golf 1.2s ease-in-out infinite; }
+.denken span:nth-child(2) { animation-delay: .15s; }
+.denken span:nth-child(3) { animation-delay: .30s; }
+@keyframes golf { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-9px); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -1290,6 +1299,16 @@ def verwerk_afbeeldingen(bestanden):
         except Exception:
             continue
     return uit
+
+
+def met_denk(generator, plek):
+    """Laat de denk-puntjes staan tot het eerste stukje antwoord binnenkomt."""
+    eerste = True
+    for stuk in generator:
+        if eerste:
+            plek.empty()
+            eerste = False
+        yield stuk
 
 
 def bronnen_markdown(bronnen):
@@ -1865,24 +1884,30 @@ if prompt:
             nieuw = {"rol": "assistant", "tekst": tekst, "bronnen": []}
         else:
             tel_gebruik()
-            with st.spinner(t("spin")):
-                bronnen = ai_kennis(prompt) + zoek_kennisbank(prompt)
-                if doc_tekst:
-                    bronnen.insert(0, {"bron": t("pro_doc_bron"), "titel": doc_naam, "tekst": doc_tekst[:8000], "url": ""})
-                if len(prompt.split()) > 2:
-                    bronnen += verzamel_bronnen(prompt)
-                berichten = bouw_berichten(prompt, list(st.session_state.berichten), persoonlijkheid, bronnen, img_data)
+            denk = st.empty()
+            denk.markdown(
+                f'<div class="denken" role="status" aria-label="{t("spin")}"><span></span><span></span><span></span></div>',
+                unsafe_allow_html=True,
+            )
+            bronnen = ai_kennis(prompt) + zoek_kennisbank(prompt)
+            if doc_tekst:
+                bronnen.insert(0, {"bron": t("pro_doc_bron"), "titel": doc_naam, "tekst": doc_tekst[:8000], "url": ""})
+            if len(prompt.split()) > 2:
+                bronnen += verzamel_bronnen(prompt)
+            berichten = bouw_berichten(prompt, list(st.session_state.berichten), persoonlijkheid, bronnen, img_data)
             antwoord = None
             try:
-                antwoord = st.write_stream(vraag_ai_stream(berichten, model, api_key))
+                antwoord = st.write_stream(met_denk(vraag_ai_stream(berichten, model, api_key), denk))
             except Exception:
                 antwoord = None
             if not antwoord or not str(antwoord).strip():
                 try:
                     antwoord = vraag_ai(berichten, model, api_key)
+                    denk.empty()
                     st.markdown(antwoord)
                 except Exception:
                     antwoord = None
+            denk.empty()
             if antwoord:
                 nieuw = {"rol": "assistant", "tekst": antwoord, "bronnen": bronnen}
                 if bronnen:
