@@ -3,12 +3,12 @@ import ssl
 # Voorkomt SSL-fouten op macOS en Linux bij HTTPS-verzoeken
 ssl._create_default_https_context = ssl._create_unverified_context
 
+import contextlib
 import datetime
 import io
 import json
 import os
 import re
-import contextlib
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote_plus
@@ -127,7 +127,7 @@ AVATARS = maak_avatars()
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def laad_modellen(met_sleutel=False):
-    """Haalt actuele AI-modellen op."""
+    """Haalt actuele AI-modellen op bij Pollinations."""
     try:
         r = requests.get("https://pollinations.ai", headers=HEADERS, timeout=5)
         r.raise_for_status()
@@ -181,7 +181,7 @@ def doorzoek_kennisbank(vraag: str, max_resultaten: int = 3) -> list:
 
 
 def zoek_live_nieuws(vraag: str, taal: str = "nl", max_items: int = 4) -> list:
-    """Haalt live nieuws en webresultaten op via Google News RSS (geen API-key nodig)."""
+    """Haalt live nieuws en webresultaten op via Google News RSS."""
     taal_map = {
         "nl": ("nl", "NL", "NL:nl"),
         "en": ("en-US", "US", "US:en"),
