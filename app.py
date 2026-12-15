@@ -1863,6 +1863,7 @@ else:
 st.caption(t("ai_noot") + ("" if begonnen else " " + t("img_tip")))
 
 
+
 def toon_bericht(m):
     with st.chat_message(m["rol"], avatar=AVATARS[m["rol"]]):
         for img in m.get("afbeeldingen", []):
@@ -1933,3 +1934,29 @@ if prompt:
 
     st.session_state.berichten.append(gebruiker)
     st.session_state.berichten.append(nieuw)
+    def doorzoek_kennisbank(vraag: str, max_resultaten: int = 3) -> list:
+    """Doorzoekt kennisbank.json op basis van woord-overlap (eigen RAG-laag)."""
+    if not os.path.exists(KENNISBANK_PAD):
+        return []
+    try:
+        with open(KENNISBANK_PAD, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return []
+
+    zoekwoorden = set(re.findall(r"\w{3,}", vraag.lower()))
+    if not zoekwoorden:
+        return []
+
+    gescoord = []
+    items = data if isinstance(data, list) else [{"inhoud": str(v), "titel": k} for k, v in data.items()]
+
+    for item in items:
+        tekst = f"{item.get('titel', '')} {item.get('inhoud', '')}".lower()
+        score = sum(1 for woord in zoekwoorden if woord in tekst)
+        if score > 0:
+            gescoord.append((score, item))
+
+    gescoord.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in gescoord[:max_resultaten]]
+
