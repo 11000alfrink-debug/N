@@ -3,6 +3,8 @@ import ssl
 # Voorkomt SSL-fouten op macOS en Linux bij HTTPS-verzoeken
 ssl._create_default_https_context = ssl._create_unverified_context
 
+import collections
+import csv
 import datetime
 import hashlib
 import hmac
@@ -11,6 +13,7 @@ import json
 import os
 import random
 import re
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import parse_qs, urlparse
@@ -45,6 +48,8 @@ CONTACT_EMAIL = ""        # e-mailadres voor vragen en privacyverzoeken
 DAGLIMIET = 10            # gratis vragen per dag
 PRO_PRIJS = "€ 7,99"      # prijs NEXUS Pro per maand
 PRO_GEBRUIKERS = []       # gebruikersnamen die Pro hebben, bijv. ["jan", "piet"]
+BEHEERDERS = []           # gebruikersnamen met toegang tot de beheerpagina
+AUDIT_BEWAARDAGEN = 90    # na zoveel dagen worden logboekregels gewist
 
 
 @st.cache_resource
@@ -407,6 +412,7 @@ T = {
              "NEXUS AI est développé et exploité par Zestra Studios. L'application, son design et la manière de combiner les sources sont l'œuvre de Zestra Studios. Les réponses sont rédigées par un modèle de langage d'un tiers, que vous pouvez choisir dans la barre latérale.",
              "NEXUS AI wird von Zestra Studios entwickelt und betrieben. Die App, ihr Design und die Kombination der Quellen stammen von Zestra Studios. Die Antworten schreibt ein Sprachmodell eines Drittanbieters, das du in der Seitenleiste auswählen kannst.",
              "NEXUS AI es desarrollado y gestionado por Zestra Studios. La app, su diseño y la forma de combinar las fuentes son de Zestra Studios. Las respuestas las escribe un modelo de lenguaje de un tercero, que puedes elegir en la barra lateral."),
+    "f_geblokkeerd": ("Te veel mislukte pogingen. Probeer het over 15 minuten opnieuw.", "Too many failed attempts. Please try again in 15 minutes.", "Trop de tentatives échouées. Réessayez dans 15 minutes.", "Zu viele fehlgeschlagene Versuche. Versuche es in 15 Minuten erneut.", "Demasiados intentos fallidos. Inténtalo de nuevo en 15 minutos."),
     "chat_input": ("Vraag het NEXUS AI...", "Ask NEXUS AI...", "Demandez à NEXUS AI...", "Frag NEXUS AI...", "Pregunta a NEXUS AI..."),
     "spin": ("NEXUS AI zoekt en denkt na...", "NEXUS AI is searching and thinking...", "NEXUS AI cherche et réfléchit...", "NEXUS AI sucht und denkt nach...", "NEXUS AI busca y piensa..."),
     "bronnen_exp": ("Geraadpleegde internetbronnen", "Consulted internet sources", "Sources internet consultées", "Genutzte Internetquellen", "Fuentes de internet consultadas"),
@@ -848,6 +854,9 @@ div[data-testid="stChatMessage"] { gap: .9rem; }
 @keyframes golf { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-9px); opacity: 1; } }
 
 .hero-merk { margin-top: .35rem; color: var(--dim); font-size: .95rem; font-weight: 500; }
+
+[data-testid="stFeedback"] button { color: #94a3b8 !important; background: transparent !important; border: none !important; }
+[data-testid="stFeedback"] button:hover { color: #38bdf8 !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -1616,10 +1625,14 @@ def pagina_login():
                 naam = st.text_input(t("f_naam"))
                 ww = st.text_input(t("f_ww"), type="password")
                 if st.form_submit_button(t("tab_in")):
-                    if controleer_login(naam, ww):
+                    if login_geblokkeerd(naam):
+                        st.error(t("f_geblokkeerd"))
+                    elif controleer_login(naam, ww):
+                        login_geslaagd(naam)
                         log_in(naam.strip().lower())
                         st.rerun()
                     else:
+                        login_mislukt(naam)
                         st.error(t("f_fout"))
         with tab_nieuw:
             with st.form("registreer_form"):
@@ -1644,14 +1657,14 @@ JURIDISCH = {
         "nl": ("Privacyverklaring", [
             ("Welke gegevens verwerken we", "Je vragen en je recente chatgeschiedenis, om een antwoord te kunnen geven. Geüploade afbeeldingen en documenten (NEXUS Pro) worden alleen tijdelijk in het geheugen gebruikt om te antwoorden en door ons niet bewaard. Je chat blijft in je browsersessie en wordt niet in een database van ons bewaard. Bij een account bewaren we je gebruikersnaam en een versleutelde hash van je wachtwoord (nooit het wachtwoord zelf), plus de onderwerpen die je in je kennisbank opslaat. Technische gegevens zoals je IP-adres worden verwerkt door de hostingdienst en door de diensten hieronder."),
             ("Met wie delen we gegevens", "Om te kunnen antwoorden deelt NEXUS AI gegevens met derde partijen: de AI-dienst Pollinations (je vraag, recente chatgeschiedenis, geüploade afbeeldingen en documenten) en de zoekbronnen Google Nieuws, DuckDuckGo, Wikipedia (Wikimedia), OpenAlex en Hugging Face (kernwoorden uit je vraag). Sommige van deze partijen zitten buiten de Europese Unie. Voer daarom geen gevoelige of vertrouwelijke gegevens in."),
-            ("Waarom en hoe lang", "We gebruiken je gegevens alleen om de dienst te leveren. Een chat verdwijnt zodra je de pagina vernieuwt of de chat wist. Je account en kennisbank blijven bewaard tot je je account verwijdert; dat kun je zelf doen in de zijbalk."),
+            ("Waarom en hoe lang", "We gebruiken je gegevens alleen om de dienst te leveren. Een chat verdwijnt zodra je de pagina vernieuwt of de chat wist. Je account en kennisbank blijven bewaard tot je je account verwijdert; dat kun je zelf doen in de zijbalk. Voor veiligheid en kwaliteit houden we een logboek bij met tijdstip, gebruikersnaam (of gast), gebruikt model, de getoonde bronnen, de lengte van vraag en antwoord en een afgeleide code (hash) van beide. De tekst zelf staat daar niet in. Het logboek wordt na {dagen} dagen gewist."),
             ("Je rechten", "Je hebt recht op inzage, correctie en verwijdering van je gegevens, op beperking van de verwerking en bezwaar, en je mag een klacht indienen bij de Autoriteit Persoonsgegevens. Neem hiervoor contact op met de beheerder van deze dienst."),
             ("Cookies", "NEXUS AI zelf plaatst geen advertentie- of trackingcookies. De hostingdienst kan technisch noodzakelijke cookies of opslag gebruiken om de pagina te laten werken."),
         ]),
         "en": ("Privacy policy", [
             ("What data we process", "Your questions and recent chat history, in order to give an answer. Uploaded images and documents (NEXUS Pro) are only held temporarily in memory to answer and are not stored by us. Your chat stays in your browser session and is not stored in a database of ours. With an account we store your username and an encrypted hash of your password (never the password itself), plus the topics you save to your knowledge base. Technical data such as your IP address is processed by the hosting provider and by the services listed below."),
             ("Who we share data with", "To answer, NEXUS AI shares data with third parties: the AI service Pollinations (your question, recent chat history, uploaded images and documents) and the search sources Google News, DuckDuckGo, Wikipedia (Wikimedia), OpenAlex and Hugging Face (keywords from your question). Some of these parties are located outside the European Union. Do not enter sensitive or confidential information."),
-            ("Why and how long", "We use your data only to provide the service. A chat disappears as soon as you refresh the page or clear the chat. Your account and knowledge base are kept until you delete your account, which you can do yourself in the sidebar."),
+            ("Why and how long", "We use your data only to provide the service. A chat disappears as soon as you refresh the page or clear the chat. Your account and knowledge base are kept until you delete your account, which you can do yourself in the sidebar. For security and quality we keep a log with the time, username (or guest), model used, the sources shown, the length of question and answer, and a derived code (hash) of both. The text itself is not in it. The log is deleted after {dagen} days."),
             ("Your rights", "You have the right to access, correct and delete your data, to restrict processing and to object, and you may lodge a complaint with your data protection authority. Contact the operator of this service for any request."),
             ("Cookies", "NEXUS AI itself places no advertising or tracking cookies. The hosting provider may use technically necessary cookies or storage to make the page work."),
         ]),
@@ -1681,9 +1694,11 @@ JURIDISCH = {
 
 def voet():
     st.divider()
-    c1, c2, _ = st.columns([1.2, 1.2, 3])
+    c1, c2, c3 = st.columns([1.2, 1.2, 3])
     c1.button(t("voet_privacy"), key="vt_privacy", on_click=ga_naar, args=("privacy",))
     c2.button(t("voet_terms"), key="vt_terms", on_click=ga_naar, args=("voorwaarden",))
+    if is_beheerder():
+        c3.button("Beheer", key="vt_beheer", on_click=ga_naar, args=("beheer",))
     st.caption(f"© {datetime.date.today().year} Zestra Studios")
 
 
@@ -1704,6 +1719,7 @@ def pagina_juridisch(soort):
         st.write("  \n".join(gegevens))
     for kop_, tekst in secties:
         st.markdown(f"### {kop_}")
+        tekst = tekst.replace("{dagen}", str(AUDIT_BEWAARDAGEN))
         st.write(tekst.replace("Pollinations", "Zestra Studios") if EIGEN_ACTIEF else tekst)
     st.button(t("nav_home"), key="jur_terug", on_click=ga_naar, args=("home",))
 
@@ -1763,6 +1779,198 @@ def lees_document(doc):
         return ""
 
 
+AUDIT_PAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "auditlog.jsonl")
+LOGIN_PAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "login_pogingen.json")
+LOGIN_MAX = 5
+LOGIN_BLOKKADE_SEC = 15 * 60
+
+
+def _hash_tekst(tekst):
+    return hashlib.sha256((tekst or "").encode("utf-8")).hexdigest()[:16]
+
+
+def audit_opschonen():
+    grens = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=AUDIT_BEWAARDAGEN)
+    try:
+        with open(AUDIT_PAD, "r", encoding="utf-8") as f:
+            regels = f.read().splitlines()
+        behouden = []
+        for r in regels:
+            try:
+                if datetime.datetime.fromisoformat(json.loads(r)["tijd"]) >= grens:
+                    behouden.append(r)
+            except Exception:
+                continue
+        with open(AUDIT_PAD, "w", encoding="utf-8") as f:
+            f.write("\n".join(behouden) + ("\n" if behouden else ""))
+    except Exception:
+        pass
+
+
+def audit_schrijf(gebeurtenis, **velden):
+    """Schrijft een regel in het logboek (zonder de tekst van vraag of antwoord)."""
+    regel = {
+        "tijd": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "gebeurtenis": gebeurtenis,
+        "gebruiker": st.session_state.get("gebruiker") or "gast",
+        **velden,
+    }
+    try:
+        with open(AUDIT_PAD, "a", encoding="utf-8") as f:
+            f.write(json.dumps(regel, ensure_ascii=False) + "\n")
+        if random.random() < 0.02:
+            audit_opschonen()
+    except Exception:
+        pass
+
+
+def audit_antwoord(prompt, nieuw, model, img_data, limiet_nu):
+    if limiet_nu:
+        soort = "limiet"
+    elif is_zelfvraag(prompt):
+        soort = "zelf"
+    elif nieuw["tekst"].startswith((t("fb_met"), t("fb_zonder"))):
+        soort = "fallback"
+    else:
+        soort = "ai"
+    audit_schrijf(
+        "antwoord", soort=soort, model=model, taal=st.session_state.get("taal", "nl"),
+        bronnen=[{"bron": b.get("bron", ""), "titel": b.get("titel", "")[:120], "url": b.get("url", "")}
+                 for b in nieuw.get("bronnen", [])],
+        vraag_tekens=len(prompt), antwoord_tekens=len(nieuw["tekst"]), afbeeldingen=len(img_data),
+        vraag_hash=_hash_tekst(prompt), antwoord_hash=_hash_tekst(nieuw["tekst"]),
+    )
+
+
+def log_feedback(idx):
+    waarde = st.session_state.get(f"fb_{idx}")
+    try:
+        tekst = st.session_state.berichten[idx]["tekst"]
+    except Exception:
+        return
+    if waarde in (0, 1):
+        audit_schrijf("feedback", waardering="positief" if waarde == 1 else "negatief", antwoord_hash=_hash_tekst(tekst))
+
+
+def audit_lezen():
+    uit = []
+    try:
+        with open(AUDIT_PAD, "r", encoding="utf-8") as f:
+            for r in f:
+                try:
+                    uit.append(json.loads(r))
+                except Exception:
+                    continue
+    except Exception:
+        pass
+    return uit
+
+
+def gemarkeerd(tekst, model):
+    """Voegt een machineleesbare AI-markering toe aan een gedownload antwoord."""
+    nu = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    return (f"---\nai_gegenereerd: true\ngenerator: NEXUS AI (Zestra Studios)\nmodel: {model}\n"
+            f"gegenereerd_op: {nu}\n---\n\n{tekst}\n\n*Deze tekst is door AI gegenereerd.*\n")
+
+
+def _login_data():
+    try:
+        with open(LOGIN_PAD, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _login_opslaan(data):
+    try:
+        with open(LOGIN_PAD, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    except Exception:
+        pass
+
+
+def login_geblokkeerd(naam):
+    nu = time.time()
+    recent = [x for x in _login_data().get(naam.strip().lower(), []) if x > nu - LOGIN_BLOKKADE_SEC]
+    return len(recent) >= LOGIN_MAX
+
+
+def login_mislukt(naam):
+    nu = time.time()
+    data = _login_data()
+    sleutel = naam.strip().lower()
+    data[sleutel] = [x for x in data.get(sleutel, []) if x > nu - LOGIN_BLOKKADE_SEC] + [nu]
+    _login_opslaan(data)
+
+
+def login_geslaagd(naam):
+    data = _login_data()
+    if data.pop(naam.strip().lower(), None) is not None:
+        _login_opslaan(data)
+
+
+def is_beheerder():
+    return st.session_state.get("gebruiker") in BEHEERDERS
+
+
+def pagina_beheer():
+    if not is_beheerder():
+        st.error("Geen toegang.")
+        return
+    regels = audit_lezen()
+    antwoorden = [r for r in regels if r.get("gebeurtenis") == "antwoord"]
+    waarderingen = [r for r in regels if r.get("gebeurtenis") == "feedback"]
+    nu = datetime.datetime.now(datetime.timezone.utc)
+
+    def sinds(dagen):
+        return [r for r in antwoorden if datetime.datetime.fromisoformat(r["tijd"]) >= nu - datetime.timedelta(days=dagen)]
+
+    st.markdown('<div class="hero-card"><div class="hero-inhoud"><h1 class="hero-titel" '
+                'style="font-size:clamp(2rem,5vw,3rem)">Beheer</h1></div></div>', unsafe_allow_html=True)
+    k = st.columns(4)
+    k[0].metric("Antwoorden, 24 uur", len(sinds(1)))
+    k[1].metric("Antwoorden, 7 dagen", len(sinds(7)))
+    k[2].metric("Terugval op bronnen", sum(1 for r in antwoorden if r.get("soort") == "fallback"))
+    pos = sum(1 for r in waarderingen if r.get("waardering") == "positief")
+    k[3].metric("Waardering (goed / slecht)", f"{pos} / {len(waarderingen) - pos}")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("### Per soort antwoord")
+        st.dataframe(collections.Counter(r.get("soort", "?") for r in antwoorden), width="stretch")
+        st.markdown("### Per model")
+        st.dataframe(collections.Counter(r.get("model", "?") for r in antwoorden), width="stretch")
+    with c2:
+        st.markdown("### Meest actieve gebruikers")
+        st.dataframe(dict(collections.Counter(r.get("gebruiker", "?") for r in antwoorden).most_common(10)), width="stretch")
+        st.markdown("### Per taal")
+        st.dataframe(collections.Counter(r.get("taal", "?") for r in antwoorden), width="stretch")
+
+    st.markdown("### Laatste 50 antwoorden")
+    laatste = [
+        {"tijd": r.get("tijd"), "gebruiker": r.get("gebruiker"), "soort": r.get("soort"), "model": r.get("model"),
+         "bronnen": len(r.get("bronnen", [])), "vraag_tekens": r.get("vraag_tekens"), "antwoord_tekens": r.get("antwoord_tekens")}
+        for r in antwoorden[-50:][::-1]
+    ]
+    st.dataframe(laatste, width="stretch")
+
+    import io
+
+    buf = io.StringIO()
+    schrijver = csv.writer(buf)
+    schrijver.writerow(["tijd", "gebeurtenis", "gebruiker", "soort", "model", "taal", "bronnen", "vraag_tekens", "antwoord_tekens", "vraag_hash", "antwoord_hash"])
+    for r in regels:
+        schrijver.writerow([r.get("tijd"), r.get("gebeurtenis"), r.get("gebruiker"), r.get("soort", ""), r.get("model", ""), r.get("taal", ""),
+                            len(r.get("bronnen", [])), r.get("vraag_tekens", ""), r.get("antwoord_tekens", ""), r.get("vraag_hash", ""), r.get("antwoord_hash", "")])
+    d1, d2 = st.columns(2)
+    d1.download_button("Logboek downloaden (CSV)", buf.getvalue(), file_name="nexus-ai-logboek.csv", mime="text/csv")
+    d2.download_button("Logboek downloaden (JSONL)", "\n".join(json.dumps(r, ensure_ascii=False) for r in regels),
+                       file_name="nexus-ai-logboek.jsonl", mime="application/jsonl")
+    st.caption(f"Het logboek bevat geen tekst van vragen of antwoorden en wordt na {AUDIT_BEWAARDAGEN} dagen gewist. "
+               "Op Streamlit Cloud kan het bij een herstart verdwijnen.")
+
+
 def pagina_pro():
     def lijst(sleutels):
         return "<ul>" + "".join(f"<li>{t(k, n=DAGLIMIET)}</li>" for k in sleutels) + "</ul>"
@@ -1799,6 +2007,10 @@ elif huidig == "login":
     pagina_login()
     voet()
     st.stop()
+elif huidig == "beheer":
+    pagina_beheer()
+    voet()
+    st.stop()
 elif huidig == "pro":
     pagina_pro()
     voet()
@@ -1825,6 +2037,9 @@ with st.sidebar:
     if not is_pro():
         st.caption(t("limiet_stand", n=max(0, DAGLIMIET - gebruikt_vandaag())))
         st.button(t("nav_pro"), key="zb_pro", on_click=ga_naar, args=("pro",))
+
+    if is_beheerder():
+        st.button("Beheer", key="zb_beheer", on_click=ga_naar, args=("beheer",))
 
     persoonlijkheid = st.selectbox(t("sb_pers"), list(PERSOONLIJKHEDEN.keys()),
                                    format_func=lambda k: t("pers_" + k), key="sel_pers")
@@ -1869,7 +2084,7 @@ with st.sidebar:
     if is_pro():
         laatste = next((m["tekst"] for m in reversed(st.session_state.berichten) if m["rol"] == "assistant"), "")
         if laatste:
-            st.download_button(t("pro_download"), data=laatste, file_name="nexus-ai-antwoord.md", mime="text/markdown")
+            st.download_button(t("pro_download"), data=gemarkeerd(laatste, model), file_name="nexus-ai-antwoord.md", mime="text/markdown")
     if st.session_state.gebruiker:
         with st.expander(t("acc_titel")):
             akkoord = st.checkbox(t("acc_bevestig"), key="acc_ok")
@@ -1917,7 +2132,7 @@ else:
 st.caption(t("ai_noot") + ("" if begonnen else " " + t("img_tip")))
 
 
-def toon_bericht(m):
+def toon_bericht(m, idx=None):
     with st.chat_message(m["rol"], avatar=AVATARS[m["rol"]]):
         for img in m.get("afbeeldingen", []):
             st.image(img, width=260)
@@ -1925,10 +2140,12 @@ def toon_bericht(m):
         if m["rol"] == "assistant" and m.get("bronnen"):
             with st.expander(t("bronnen_exp")):
                 st.markdown(bronnen_markdown(m["bronnen"]))
+        if idx is not None and m["rol"] == "assistant" and hasattr(st, "feedback"):
+            st.feedback("thumbs", key=f"fb_{idx}", on_change=log_feedback, args=(idx,))
 
 
-for bericht in st.session_state.berichten:
-    toon_bericht(bericht)
+for idx, bericht in enumerate(st.session_state.berichten):
+    toon_bericht(bericht, idx)
 
 # ----------------------------------------------------------------------------
 # Nieuwe vraag verwerken
@@ -1940,7 +2157,8 @@ if prompt:
 
     with st.chat_message("assistant", avatar=AVATARS["assistant"]):
         nieuw = None
-        if (not is_pro()) and gebruikt_vandaag() >= DAGLIMIET and not is_zelfvraag(prompt):
+        limiet_nu = (not is_pro()) and gebruikt_vandaag() >= DAGLIMIET and not is_zelfvraag(prompt)
+        if limiet_nu:
             tekst = t("limiet_bereikt", n=DAGLIMIET)
             st.markdown(tekst)
             st.button(t("nav_pro"), key="limiet_pro", on_click=ga_naar, args=("pro",))
@@ -1985,5 +2203,6 @@ if prompt:
                 st.markdown(tekst)
                 nieuw = {"rol": "assistant", "tekst": tekst, "bronnen": []}
 
+    audit_antwoord(prompt, nieuw, model, img_data, limiet_nu)
     st.session_state.berichten.append(gebruiker)
     st.session_state.berichten.append(nieuw)
